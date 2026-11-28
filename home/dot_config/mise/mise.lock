@@ -140,7 +140,7 @@ version = "0.18.1"
 backend = "npm:portless"
 
 [[tools."npm:t3"]]
-version = "0.1.10-nightly.20261114.4669"
+version = "0.1.13-nightly.20261125.5245"
 backend = "npm:t3"
 
 [tools."npm:t3".options]

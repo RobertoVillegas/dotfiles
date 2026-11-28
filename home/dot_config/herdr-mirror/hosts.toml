@@ -4,6 +4,11 @@
 # remote_bin es necesario porque el plugin no resuelve los shims de mise en la
 # sesión SSH que crea para el host remoto.
 
+# Sin autostart: al enfocar un workspace, herdr arrancaba el daemon y este
+# sobrevivía a herdr, reintentando SSH a cada host cada 30s (y pidiendo firmas
+# a 1Password) sin que nadie lo usara. Se arranca a mano con mirror.start.
+autostart = false
+
 [hosts.devbox]
 target = "devbox"
 remote_bin = "/Users/rob/.local/share/mise/shims/herdr"

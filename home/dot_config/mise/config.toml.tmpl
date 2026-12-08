@@ -49,8 +49,8 @@ microsandbox = "0.8.4"
 "npm:dev3000" = "0.0.193"
 "npm:portless" = "0.19.0"
 # Cloudflare's CLI for the whole API (DNS, zones); Wrangler has no DNS commands.
-# A release candidate, so keep an exact pin and read the changelog before bumping.
-"npm:cf" = "1.0.0-rc.9"
+# Its releases rename commands without aliases; read the changelog before bumping.
+"npm:cf" = "1.0.0"
 # Nightly because the desktop app is the nightly cask, and the server and app
 # must speak the same protocol. Keep it equal to the app's version.
 "npm:t3" = { version = "0.1.13-nightly.20261125.5245", npm_args = "--legacy-peer-deps" }

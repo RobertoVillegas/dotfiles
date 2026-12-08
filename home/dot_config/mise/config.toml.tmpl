@@ -1,8 +1,8 @@
 [tools]
 # JavaScript runtimes and package managers.
-node = "26.13.1"
-pnpm = "12.21.0"
-bun = "1.4.4"
+node = "26.14.0"
+pnpm = "12.26.0"
+bun = "1.4.5"
 
 {{- if eq .profile "dev" }}
 # Language toolchains and their CLIs. just and uv used to sit in the Brewfile
@@ -10,8 +10,8 @@ bun = "1.4.4"
 # first, at different versions. One owner each: mise takes anything tied to a
 # language ecosystem, brew keeps the native system tools.
 just = "1.59.0"
-uv = "0.13.9"
-ruff = "0.17.5"
+uv = "0.13.13"
+ruff = "0.17.6"
 python = "3.15.2"
 {{- end }}
 
@@ -29,28 +29,28 @@ flatc = "25.12.19"
 # hand when an upgrade is actually wanted.
 # Codex and Pi are the exception and update themselves: see config.local.toml.
 herdr = "0.9.5"
-worktrunk = "0.82.0"
+worktrunk = "0.84.0"
 # `msb` runs untrusted code in a disposable Linux microVM with its own kernel.
 # It needs Apple Silicon or Linux with /dev/kvm. The agent skill that teaches
 # its use is declared in ~/.agents/agents.toml.
-microsandbox = "0.7.16"
-"npm:@fission-ai/openspec" = "2.1.0"
+microsandbox = "0.8.4"
+"npm:@fission-ai/openspec" = "2.3.0"
 # Shared QMD executable; Pi and Hermes keep separate named collections.
 # Third-party Agent Skills; the manifest is ~/.agents/agents.toml.
-"npm:@sentry/dotagents" = "3.4.0"
+"npm:@sentry/dotagents" = "3.5.0"
 "npm:@tobilu/qmd" = { version = "2.9.0", allow_builds = ["node-llama-cpp"] }
 "npm:@vercel/before-and-after" = "0.0.4"
-"npm:agent-browser" = { version = "0.43.0", allow_builds = ["agent-browser"] }
+"npm:agent-browser" = { version = "0.45.0", allow_builds = ["agent-browser"] }
 {{- if eq .role "workstation" }}
 # Desktop apps run only on the workstation; devboxes are headless. The build
 # script links the native binary in place of a Node launcher.
-"npm:agent-desktop" = { version = "1.3.1", allow_builds = ["agent-desktop"] }
+"npm:agent-desktop" = { version = "1.4.0", allow_builds = ["agent-desktop"] }
 {{- end }}
-"npm:dev3000" = "0.0.192"
-"npm:portless" = "0.18.1"
+"npm:dev3000" = "0.0.193"
+"npm:portless" = "0.19.0"
 # Cloudflare's CLI for the whole API (DNS, zones); Wrangler has no DNS commands.
 # A release candidate, so keep an exact pin and read the changelog before bumping.
-"npm:cf" = "1.0.0-rc.1"
+"npm:cf" = "1.0.0-rc.9"
 # Nightly because the desktop app is the nightly cask, and the server and app
 # must speak the same protocol. Keep it equal to the app's version.
 "npm:t3" = { version = "0.1.13-nightly.20261125.5245", npm_args = "--legacy-peer-deps" }

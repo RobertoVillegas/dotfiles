@@ -36,12 +36,19 @@ Personal (chezmoi):
 | `files-upload` | publishes files to the personal host files.roberto.lol; pairs with `~/.local/bin/files-upload` |
 | `secret-safe-executor` | moves secrets through Executor without exposing them to the agent; pairs with `~/.local/bin/executor-pipe` |
 | `pr-description` | personal PR-writing workflow: problem, behavior, evidence, and rollout; optional `show-me` diagrams |
+| `course-library` | searches the personal course notes that `syllabus` generates |
 
 Third-party (dotagents): `diagnosing-bugs`, `grilling`, `prototype`, and
 `writing-for-agents` from `mattpocock/skills`; `hallmark` from
 `nutlope/hallmark`; `find-docs` from `upstash/context7`; `find-skills` from
 `vercel-labs/skills`; `microsandbox` from `superradcompany/skills`; and, on devboxes only, `agent-browser` from
 `vercel-labs/agent-browser`.
+
+App-owned, outside this repository: `ardia` and `cua-driver` are written by
+the Ardia app (each carries an `.ardia-skill` marker) into both
+`~/.agents/skills` and `~/.claude/skills`, and `rex` is a stub the Rex app
+writes into the same places. The apps update them; do not declare them here, or
+they would gain a second owner.
 
 An adapted copy is a fork, so it stays personal. Declaring it in dotagents would
 replace the adaptation with upstream on the next install.

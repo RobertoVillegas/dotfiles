@@ -133,7 +133,7 @@ backend = "npm:agent-desktop"
 allow_builds = '["agent-desktop"]'
 
 [[tools."npm:cf"]]
-version = "1.0.0-rc.9"
+version = "1.0.0"
 backend = "npm:cf"
 
 [[tools."npm:dev3000"]]

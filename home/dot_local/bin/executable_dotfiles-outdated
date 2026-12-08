@@ -151,6 +151,15 @@ if command -v mise >/dev/null 2>&1 && [ -f "$mise_config_file" ]; then
 				"$mise_config"
 			continue
 			;;
+		# Same for a release candidate or beta: `mise latest` skips prereleases
+		# and reported cf 1.0.0-rc.x as ahead of 0.15.0. npm's `latest` tag is
+		# what the package itself publishes as current.
+		npm:*-rc.* | npm:*-beta.* | npm:*-alpha.*)
+			package="${tool#npm:}"
+			report "$tool" "$pinned" "$(npm view "$package" dist-tags.latest 2>/dev/null)" \
+				"$mise_config"
+			continue
+			;;
 		esac
 		report "$tool" "$pinned" "$(mise latest "$tool" 2>/dev/null)" "$mise_config"
 	done <<EOF

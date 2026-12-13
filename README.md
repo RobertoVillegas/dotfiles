@@ -81,6 +81,9 @@ devbox-doctor
 La instalación, pairing por Tailscale y política de checkouts de T3 están en la
 [guía de T3 Code](docs/t3-code.md).
 
+El plan de Mistral servido por CLIProxyAPI (allowance de Vibe, tareas auxiliares de
+Hermes y modelos de pi) está en la [guía de Mistral](docs/mistral-cpa.md).
+
 ## Minimal
 
 Para una máquina ligera con shell, Git, tmux, mise y utilidades de terminal:

@@ -22,6 +22,38 @@ El instalador muestra un menú con tres opciones:
 El proceso es idempotente, así que el mismo comando sirve para terminar una
 instalación interrumpida o aplicar una actualización.
 
+## Cómo funciona
+
+Un solo comando levanta todo: el instalador elige el perfil, y chezmoi aplica la
+configuración a `$HOME` y ejecuta los scripts que instalan las herramientas.
+
+```mermaid
+flowchart TD
+    boot["curl …/bootstrap | bash"] --> menu{"Perfil"}
+    menu -->|Workstation| w["Dev + apps de macOS"]
+    menu -->|Devbox| d["Host remoto<br/>SSH · Mosh · Tailscale"]
+    menu -->|Minimal| m["Shell + esenciales"]
+
+    w --> cz
+    d --> cz
+    m --> cz
+
+    cz["chezmoi init --apply<br/>fuente: home/"]
+    cz --> tpl["Plantillas → HOME<br/>~/.zshrc · ~/.gitconfig<br/>~/.config · ~/.ssh · agentes"]
+    cz --> scripts[".chezmoiscripts<br/>(hooks run_*)"]
+
+    scripts --> brew["Homebrew<br/>Brewfile"]
+    scripts --> mise["mise<br/>Node · pnpm · Bun · CLIs"]
+    scripts --> agents["Agentes + CLIs<br/>ax · agent-browser · pi<br/>herdr · worktrunk"]
+    scripts --> auto["dotfiles-autoupdate<br/>+ agent services"]
+
+    tpl --> done(["Entorno listo · idempotente"])
+    brew --> done
+    mise --> done
+    agents --> done
+    auto --> done
+```
+
 ## Estructura
 
 ```text
@@ -42,10 +74,71 @@ Tailscale y Zen. Durante el setup se puede elegir Zed, VS Code, ambos o ninguno.
 Las skills portables de Herdr, descubrimiento y documentación actual se
 comparten con el perfil devbox.
 
-Las aplicaciones personales son opcionales:
+Las skills viven una sola vez en `~/.agents/skills`: chezmoi instala las
+personales y [dotagents](https://github.com/getsentry/dotagents) las de terceros
+declaradas en `~/.agents/agents.toml`; Claude apunta a todas con symlinks. La política y el flujo para revisar actualizaciones upstream están en
+[docs/skills.md](docs/skills.md).
+
+### Preparar una Mac personal
+
+Antes de empezar:
+
+- Inicia sesión en Mac App Store para que `mas` pueda instalar Flow.
+- Instala y desbloquea 1Password si usarás su agente SSH.
+- Ten preparada la llave SSH asociada con GitHub si vas a editar y hacer push.
+- Espera solicitudes de la contraseña de macOS para instaladores como Tailscale.
+
+En la computadora principal conviene clonar primero el repositorio. Así la fuente
+de chezmoi queda enlazada con el clon editable en `~/Developer/dotfiles`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/RobertoVillegas/dotfiles/main/bootstrap | bash -s -- --dev --personal
+mkdir -p ~/Developer
+git clone git@github.com:RobertoVillegas/dotfiles.git ~/Developer/dotfiles
+cd ~/Developer/dotfiles
+./bootstrap --dev --personal --editor=both --target=macos --container=auto
+exec zsh -l
+```
+
+Si todavía no hay acceso SSH a GitHub, la instalación completa también puede
+arrancarse por HTTPS sin conservar un clon editable en `~/Developer`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/RobertoVillegas/dotfiles/main/bootstrap \
+  | bash -s -- --dev --personal --editor=both --target=macos --container=auto
+exec zsh -l
+```
+
+Algunas aplicaciones personales con licencia no están en Homebrew. Consulta
+[la lista y sus fuentes](docs/personal-apps.md) después del bootstrap. Al
+terminar, el instalador muestra cuáles de esas apps todavía faltan.
+
+### Verificar una workstation
+
+```sh
+chezmoi diff
+brew bundle check --file="$HOME/.config/dotfiles/Brewfile"
+mise ls
+git config user.name
+git config user.email
+ssh -T git@github.com
+```
+
+`chezmoi diff` no debe mostrar nada y `brew bundle check` debe confirmar que el
+Brewfile está satisfecho. GitHub debe responder con el usuario esperado.
+
+Las advertencias de un instalador sobre `~/.local/bin` pueden aparecer antes de
+que el shell recargue los archivos recién aplicados. Ejecuta `exec zsh -l` y
+comprueba de nuevo con `command -v chezmoi claude ax`.
+
+### Reanudar una instalación
+
+El bootstrap es idempotente. Si una descarga, Homebrew o un instalador falla:
+
+```sh
+cd ~/Developer/dotfiles
+git pull --ff-only
+./bootstrap --dev --personal --editor=both --target=macos --container=auto
+exec zsh -l
 ```
 
 ## Devbox
@@ -54,17 +147,21 @@ El perfil devbox prepara una máquina macOS o Linux para trabajar remotamente:
 
 - SSH y Mosh sobre Tailscale.
 - Herdr, Hunk, tmux y herramientas de terminal.
-- T3 Code como control surface de Codex, Claude Code y OpenCode en la devbox.
+- T3 Code (Orchestrator V2, canal nightly) como control surface de Codex,
+  Claude Code, OpenCode y Pi, con delegación entre ellos.
 - Node LTS, npm, pnpm, Bun y CLIs globales administrados por mise.
-- Antigravity, Codex, Claude Code, OpenCode, Pi, LazyPi y Prime Agent.
+- Antigravity, Codex, Claude Code, OpenCode y Pi.
 - Ax y Agent Browser para acceso y automatización web.
 - Context7 por CLI para consultar documentación actual, sin MCP.
-- Skills globales para Herdr, descubrimiento y documentación.
+- Skills globales para Herdr, descubrimiento y documentación; las de terceros
+  siguen upstream mediante dotagents.
 - Fastfetch, bottom/btop y utilidades modernas para procesos, disco, tareas y archivos.
 - LazyGit y Delta para Git, ghui para pull requests y LazyDocker para contenedores.
-- Druk como editor de código en la terminal.
+- Druk como editor TUI ligero y terminal-code (`tode`) para ejecutar una
+  experiencia compatible con VS Code dentro de la terminal.
 - Mole (`mo`) para mantenimiento y análisis interactivo de macOS.
-- Tailscale Serve para compartir servicios de desarrollo.
+- Portless para servicios HTTP con exposición privada por Tailscale y teardown
+  ligado al proceso; Tailscale Serve directo queda para TCP y fallbacks.
 - OrbStack en macOS o clientes de Docker en Linux.
 
 ```sh
@@ -81,8 +178,48 @@ devbox-doctor
 La instalación, pairing por Tailscale y política de checkouts de T3 están en la
 [guía de T3 Code](docs/t3-code.md).
 
-El plan de Mistral servido por CLIProxyAPI (allowance de Vibe, tareas auxiliares de
-Hermes y modelos de pi) está en la [guía de Mistral](docs/mistral-cpa.md).
+Los providers de Pi que no vienen en el catálogo, y las API keys que usan, se
+configuran por máquina siguiendo la [guía de modelos de Pi](docs/pi-models.md):
+`models.json` y los archivos de `~/.config/pi` no se versionan.
+
+Una devbox Mac que siempre está en casa puede ser el hub de suscripciones de la
+tailnet con `--llm-hub`: CLIProxyAPI concentra las cuentas de Claude y Codex y
+las demás máquinas apuntan a ella. Las reglas y el riesgo están en la
+[guía del hub](docs/llm-hub.md).
+
+### Flujo remoto
+
+Trabajas en el devbox desde la workstation o el móvil sobre Tailscale: las
+sesiones viven en Herdr, los agentes reparten el trabajo, y los servicios
+regresan por la tailnet.
+
+```text
+        TU LADO                                       EL DEVBOX  (headless macOS/Linux · ~/Developer)
+   workstation · móvil                                donde corre el trabajo pesado
+ ─────────────────────                              ────────────────────────────────────────────────
+
+ ┌─────────────────────┐                            ┌──────────────────────────────────────────────┐
+ │ Workstation (mac)   │                            │            H E R D R                          │
+ │   terminal · IDE    │                            │   runtime de terminal persistente             │
+ │   browser           │       Tailscale (VPN)      │                                               │
+ │   T3 Code ──────────┼──┐                         │   ┌────────┐  ┌────────┐  ┌────────┐   panes   │
+ └─────────────────────┘  │   ssh                   │   │ Claude │  │ Codex  │  │OpenCode│           │
+                          ├════════════════════════▶│   │  Code  │  │        │  │        │           │
+ ┌─────────────────────┐  │                         │   └───┬────┘  └────────┘  └────────┘           │
+ │ iPhone / iPad       │  │                         │       │ delega                                │
+ │  Echo · Termix ·    │  │                         │       ▼                                       │
+ │  Rootshell (SSH) ───┼──┘                         │   subagents · workflows                       │
+ └─────────────────────┘                            │   worktrunk → 1 worktree por tarea            │
+                                                    │   builds · tests · dev servers · docker       │
+                                                    └───────────────────────┬───────────────────────┘
+                                                                            │
+        browser / app  ◀════════ https, privado al tailnet ════════════════┘
+                        Portless (dev servers HTTP) · Tailscale Serve (TCP)
+```
+
+El plan de Mistral servido por el mismo CLIProxyAPI (allowance de Vibe, tareas
+auxiliares de Hermes y modelos de pi) está en la
+[guía de Mistral](docs/mistral-cpa.md).
 
 ## Minimal
 
@@ -98,13 +235,15 @@ El repositorio es público y no administra credenciales, llaves SSH, sesiones,
 memoria de agentes ni tokens. Cada herramienta conserva su autenticación en la
 máquina correspondiente.
 
-La identidad y firma de Git específicas de una máquina viven en
-`~/.gitconfig.local`, que se incluye desde la configuración global pero no se
-versiona. La identidad inicial puede indicarse durante bootstrap:
+La identidad inicial puede indicarse durante bootstrap. Chezmoi la conserva en
+los datos de esa máquina y la renderiza en `~/.gitconfig`:
 
 ```sh
 DOTFILES_GIT_NAME="Your Name" DOTFILES_GIT_EMAIL="you@example.com" ./bootstrap
 ```
+
+`~/.gitconfig.local` se incluye al final y no se versiona; úsalo para overrides
+o firma específicos de una máquina sin cambiar el repositorio.
 
 ## Actualizar
 
@@ -145,7 +284,8 @@ Las versiones y CLIs administradas por mise se declaran en
 `home/dot_config/mise/config.toml.tmpl`. Para agregar una CLI de npm de forma
 reproducible, añade una entrada como `"npm:dev3000" = "0.0.178"`; una instalación
 manual con `npm install -g` pertenece a la versión activa de Node y no pasa a
-formar parte del inventario declarativo.
+formar parte del inventario declarativo. Cada CLI declarada así necesita su
+symlink en `home/dot_agents/bin/`, que la arranca con el node del host.
 
 ### Quién es dueño de qué
 
@@ -159,10 +299,23 @@ y cada máquina termina con una versión distinta.
 Nada puede estar en ambos. Los shims de mise van primero en el PATH, así que una
 copia en brew es peso muerto que además deriva.
 
+Tampoco un `npm install -g` de algo que mise ya fija: cae en el `bin` del node de
+mise y `mise which` lo encuentra antes que el pin. El botón **Update all** de T3
+instala así. `run_after_21-remove-shadowing-npm-globals` quita esas copias en
+cada apply; sólo toca paquetes que mise declara.
+
+La excepción son los CLIs de agente, que van antes de los shims. Un shim de
+`npm:` resuelve su node desde el directorio, así que el `.nvmrc` de un proyecto
+alcanza al agente: en un repo fijado a node 20.17.0, `pi` muere en el import de
+`enableCompileCache` (node 22.1 o superior) antes de imprimir una línea.
+`~/.agents/bin` envuelve esos CLIs y los arranca con el node del pin global sin
+tocar el entorno del proyecto, así que una shell abierta por el agente sigue
+viendo el runtime del repo.
+
 ### Seguridad de la cadena de suministro
 
 El auto-update ejecuta lo que llegue a `origin/main`, así que una credencial
-robada sería ejecución de código en las dos devbox. Tres capas:
+robada sería ejecución de código en las dos devbox. Cuatro capas:
 
 1. **Firma verificada antes de aplicar.** `dotfiles-autoupdate` hace fetch,
    verifica que el commit venga firmado por una llave en
@@ -179,21 +332,23 @@ robada sería ejecución de código en las dos devbox. Tres capas:
    `npm:` y rust quedan fuera porque esos backends delegan la descarga a npm y
    rustup, que no le entregan a mise nada que verificar.
 
-3. **`npm_config_ignore_scripts`.** Bloquea los `preinstall`/`postinstall`, que
-   corren como tú al instalar y son la vía clásica para robar llaves y tokens.
-   Estos CLIs se reinstalaron con esto y siguen funcionando, así que no hubo
-   que exceptuar ninguno.
+3. **Scripts npm bloqueados por defecto.** mise bloquea los
+   `preinstall`/`postinstall`, que corren como tú al instalar y son la vía
+   clásica para robar llaves y tokens. Agent Browser necesita preparar su
+   binario, así que sólo su propio script queda en `allow_builds`; no se concede
+   una excepción global ni a sus dependencias.
 
-4. **Cuarentena de 24 horas.** Un paquete envenenado casi siempre se retira en
+4. **Cuarentena de 4 horas.** Un paquete envenenado casi siempre se retira en
    horas, así que el riesgo no es quedarse atrás: es instalar justo dentro de esa
-   ventana. Un día la cierra casi por completo sin costar frescura.
+   ventana. 4 horas cubren los retiros más rápidos sin bloquear un release
+   reciente que se necesita en desarrollo, que es lo que pasaba con 24.
 
    | Capa | Ajuste | Dónde |
    | --- | --- | --- |
-   | mise (toolchain) | `minimum_release_age = "24h"` | `dot_config/mise/config.toml.tmpl` |
-   | pnpm (deps de proyectos) | `minimumReleaseAge: 1440` (min) | `dot_config/pnpm/config.yaml` (Linux) |
+   | mise (toolchain) | `minimum_release_age = "4h"` | `dot_config/mise/config.toml.tmpl` |
+   | pnpm (deps de proyectos) | `minimumReleaseAge: 240` (min) | `dot_config/pnpm/config.yaml` (Linux) |
    | | | `private_Library/Preferences/pnpm/config.yaml` (macOS) |
-   | bun (deps de proyectos) | `minimumReleaseAge = 86400` (seg) | `dot_bunfig.toml` |
+   | bun (deps de proyectos) | `minimumReleaseAge = 14400` (seg) | `dot_bunfig.toml` |
 
    pnpm guarda registry y auth en INI y todo lo demás en YAML, así que la llave
    en `~/.npmrc` se ignora en silencio y npm además advierte por ella. npm no
@@ -202,6 +357,12 @@ robada sería ejecución de código en las dos devbox. Tres capas:
 
    Para un hotfix legítimo dentro de la ventana: `minimumReleaseAgeExclude` en
    ese proyecto, o `minimum_release_age_excludes` en mise.
+
+   Los CLIs de agente de primera mano (Codex, Pi y T3) están en
+   `minimum_release_age_excludes`: su proveedor ya tiene acceso total a la
+   máquina y T3 exige versiones mínimas que cambian con cada release. Claude Code
+   y OpenCode se actualizan solos fuera de mise. Las extensiones de terceros
+   (paquetes de Pi, plugins de Herdr, skills) siguen en cuarentena.
 
 ### Política de versiones
 
@@ -214,9 +375,13 @@ Las versiones viven junto a cada instalador:
 
 | Herramienta | Dónde |
 | --- | --- |
-| node, pnpm, bun y CLIs de npm | `dot_config/mise/config.toml.tmpl` |
-| Claude Code | `run_onchange_after_20-install-runtime-tools.sh.tmpl` |
-| Ax, druk, LazyPi, Prime Agent | su propio `run_onchange_after_*` |
+| node, pnpm, bun, Herdr, Worktrunk y CLIs de npm como Portless | `dot_config/mise/config.toml.tmpl` |
+| Claude Code y OpenCode (piso, se autoactualizan) | `run_onchange_after_20-install-runtime-tools.sh.tmpl` |
+| Paquetes de Pi | `run_onchange_after_27-install-pi-packages.sh.tmpl` |
+| Skills de terceros (siguen upstream) | `dot_agents/agents.toml.tmpl` |
+| T3 Code (nightly) | `npm:t3` en mise + cask `t3-code@nightly` |
+| Druk | `dot_config/dotfiles/Brewfile.tmpl` (`letstri/tap`) |
+| Ax y terminal-code | su propio `run_onchange_after_*` |
 | Plugins de Herdr | `run_onchange_after_30-install-herdr-plugins.sh.tmpl` (`--ref`) |
 
 Antigravity es la excepción: su instalador sólo acepta `--dir` y siempre baja la

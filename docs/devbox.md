@@ -12,18 +12,25 @@ Tailscale, OrbStack, and agent CLIs are reused or updated in place.
 
 ## Automated setup
 
-The role installs the portable development toolchain, Mosh, Hunk, Herdr, the
-`herdr-file-viewer` and Termscope plugins, agent CLIs, Ax, Agent Browser,
-the shared devbox context, global networking, browser-automation,
-Herdr, skill-discovery, and Context7 documentation skills, and LazyPi's complete
-public Pi catalog. macOS receives Tailscale and OrbStack; Linux receives Docker
-clients but leaves the daemon to the distribution package manager.
+The role installs the portable development toolchain, Mosh, Hunk, Herdr,
+Worktrunk, Portless, the `herdr-file-viewer` and Termscope plugins, agent CLIs,
+Ax, Agent Browser,
+the shared devbox context, global networking, browser-automation, Herdr,
+skill-discovery, Context7 documentation skills, and the reviewed Pi extension
+set shared with workstations. macOS receives Tailscale and OrbStack; Linux
+receives Docker clients but leaves the daemon to the distribution package
+manager.
 
-T3 Code provides a remote control surface over the Codex, Claude Code, and
-OpenCode installations already on the host. On macOS the T3 app owns the server;
+T3 Code provides a remote control surface over the Codex, Claude Code,
+OpenCode, and Pi installations already on the host, and delegates work across
+them with Orchestrator V2. On macOS the T3 app owns the server;
 on native Linux the official systemd user service is installed once. Pairing,
 Tailscale Serve, projects, and Git workspace policy require deliberate setup and
 are documented in [T3 Code](t3-code.md).
+
+T3 Code is the main way agents are driven, and Herdr is the persistent terminal
+runtime on the devbox. Orca is no longer installed; a host that still has the
+app keeps it until it is removed by hand.
 
 The CLI toolbox includes Fastfetch, bottom, btop, dust, duf, procs, just,
 Watchexec, Hyperfine, yq, ShellCheck, shfmt, Git LFS, and tealdeer. LazyGit and
@@ -34,10 +41,10 @@ terminal code editor installed from its pinned official installer into
 during SSH login. macOS also gets Mole's `mo` command for interactive
 maintenance and disk analysis.
 
-LazyPi is installed through its pinned official installer. It provisions the
-public extensions, themes, agents, skills, and Compound Engineering output, but
-the dotfiles never manage `~/.pi` itself. Pi credentials, sessions, memory,
-backups, and local settings remain machine-private.
+The dotfiles install and update the reviewed Pi extensions, including the
+Claude Code bridge and the `claude-accounts` extension. Pi credentials, sessions, memory, backups, account
+state, and local settings remain machine-private; logging in additional Claude
+accounts is described in [Pi accounts](pi-accounts.md).
 
 Antigravity CLI is installed from Google's native installer as `agy` in
 `~/.local/bin`. The binary manages its own updates; authentication and local
@@ -173,17 +180,54 @@ git config user.email WORK_EMAIL
 
 ## Services
 
-Bind development servers to loopback, verify them locally, and expose only the
-requested port through Tailscale Serve:
+Every tailnet route is a lease that ends with its process. Run HTTP development
+servers through `dev`, which starts Portless with tailnet sharing on (its proxy
+listens on loopback port 1355):
 
 ```sh
-tailscale serve --bg --https=3000 http://127.0.0.1:3000
-tailscale serve --bg --tcp=5432 tcp://127.0.0.1:5432
-tailscale serve status
+dev                      # infer the project's dev script
+dev myapp bun run dev    # explicit name and command
+dev list
+```
+
+For raw TCP or an HTTP server Portless cannot front, `expose` runs the command
+beside a foreground Tailscale Serve session. Tailscale ties that route to the
+CLI's connection and withdraws it when the process stops, even under SIGKILL:
+
+```sh
+expose --tcp 5432 -- postgres -D ./data
+expose 5432              # share a service that is already running, until Ctrl+C
+```
+
+Avoid `tailscale serve --bg` for development: it is persisted config that
+outlives its owner and survives reboots. Portless itself registers `--bg`
+routes and withdraws them only on a clean exit, and it can drop a dead
+session's record before `portless prune` sees it. `devbox-serve-gc` closes that
+gap: every two minutes (LaunchAgent on macOS, systemd timer on Linux) and
+whenever `dev` starts, it withdraws routes whose loopback backend has stayed
+down past a two-minute grace period, and stops orphaned `expose` sessions.
+Services shared on purpose, such as T3 Code at the root, are listed in
+`~/.config/devbox/serve-keep` and never touched.
+
+```sh
+devbox-serve-gc --check  # list dead routes, change nothing
+devbox-serve-gc          # withdraw them now
 ```
 
 Never commit application passwords. Use ignored `.env` files or the project's
 existing secret-management mechanism.
+
+Worktrunk runs `wt step copy-ignored --require-include` before starting a new
+worktree. Repositories that need local environment files must commit a narrow
+`.worktreeinclude`, for example:
+
+```gitignore
+.env
+.env.local
+.env.*.local
+```
+
+Files must also be gitignored. A missing `.worktreeinclude` copies nothing.
 
 ## Agent web tools
 
@@ -196,14 +240,62 @@ prompt injection; other security policies remain task-specific.
 
 ## Global agent skills
 
-Codex and OpenCode discover the portable skills in `~/.agents/skills`. Claude
-Code receives symlinks to the same source files under `~/.claude/skills`.
+Codex, Pi, and OpenCode discover the portable skills in `~/.agents/skills`.
+Claude Code receives symlinks to the same directories under
+`~/.claude/skills`. Personal skills come from chezmoi and third-party skills
+from dotagents; [Agent skills](skills.md) explains the split. Pi also receives
+the shared devbox policy through `~/.pi/agent/AGENTS.md`.
 
 - `herdr` teaches agents to inspect and control Herdr only from a managed pane.
 - `find-skills` searches the public agent-skills ecosystem.
 - `find-docs` is Context7's official documentation lookup workflow.
-- `agent-browser` and `devbox-network` cover browser automation and private
-  service exposure.
+- `grilling`, `wait-what`, `diagnosing-bugs`, `prototype`, and
+  `writing-for-agents` are Matt Pocock's workflows (`wait-what`
+  locally adapted).
+- `show-me` provides portable visual explanations.
+- `microsandbox` runs untrusted code in a disposable microVM through `msb`,
+  which mise installs.
+- `hallmark` builds new pages and, when named, redesigns or audits existing
+  ones against a list of AI-generated design tells.
+- `agent-browser` and `devbox-network` cover browser automation and leased,
+  private service exposure.
+
+Herdr's `run_after_31-install-herdr-integrations.sh.tmpl` installs or refreshes
+the Codex, Pi, Claude Code, and OpenCode integrations when their CLI and config
+directory exist. These are local configuration operations and do not restart
+running agents or Herdr servers. Check the result with `herdr integration status`.
+
+Codex 0.157+ can run hooks and tools through a shared daemon that has another
+pane's environment ([Herdr #4649](https://github.com/herdrdev/herdr/issues/4649)).
+The integration script disables `daemon_auto_start` on versions that expose
+that feature. An existing daemon stays running: launch `codex --no-daemon` from
+inside Herdr to bypass it, or `codex --no-daemon resume <session-id>` to resume
+an available session. An active daemon-owned session may remain locked. Leave
+working sessions running and start a fresh session instead. Installing hooks
+does not retrofit the missing `HERDR_*` environment into an existing session.
+
+## Integrating devbox pull requests
+
+GitHub's Verified badge also accepts each devbox's SSH key. Unattended dotfiles
+updates trust only the authoring workstation's key in
+`~/.config/dotfiles/allowed_signers`, so a devbox-authored PR needs a local merge
+signed by the workstation, as used for PR #4. Review and validate the PR, fetch
+the current main and PR branch, and prepare the integration on an isolated
+branch:
+
+```sh
+git switch -c integrate/reviewed-update origin/main
+git merge --no-ff -S origin/<reviewed-pr-branch>
+git -c gpg.ssh.allowedSignersFile=home/dot_config/dotfiles/allowed_signers \
+  verify-commit HEAD
+```
+
+Publish the reviewed integration with `git push origin HEAD:main` only after
+approval. A normal push rejects concurrent main changes; fetch, reintegrate,
+and sign again rather than force-pushing. A GitHub-generated merge or squash
+commit uses GitHub's signing key and fails the devbox trust check. Every commit
+added after the merge must also leave a workstation-signed tip on main. The
+devboxes can then fetch and apply through `dotfiles-autoupdate`.
 
 `find-docs` calls `npx ctx7@latest` directly and does not install or configure a
 Context7 MCP server. It works without authentication at the public rate limit;

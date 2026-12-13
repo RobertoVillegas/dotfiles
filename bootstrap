@@ -9,6 +9,7 @@ container="auto"
 target="auto"
 gpu="auto"
 remote_owner="auto"
+llm_hub="${DOTFILES_LLM_HUB:-}"
 repo="RobertoVillegas/dotfiles"
 prompt_input="${DOTFILES_PROMPT_INPUT:-/dev/tty}"
 
@@ -28,6 +29,8 @@ Run without options to open the interactive setup menu.
   --gpu=auto|nvidia|none
   --container=auto|orbstack|docker-desktop|docker-engine|none
   --remote-owner=auto|windows|linux
+  --llm-hub              Run the CLIProxyAPI hub on this macOS devbox
+                         (docs/llm-hub.md)
   --repo=OWNER/REPO      Override the chezmoi repository
   -h, --help             Show this help
 EOF
@@ -65,6 +68,34 @@ read_yes_no() {
       *) printf 'Answer y or n.\n' >&2 ;;
     esac
   done
+}
+
+print_missing_personal_apps() {
+  local app developer source
+  local heading_printed=false
+
+  while IFS='|' read -r app developer source; do
+    if [[ -d "/Applications/$app.app" || -d "$HOME/Applications/$app.app" ]]; then
+      continue
+    fi
+    if ! $heading_printed; then
+      echo
+      echo "Personal apps still requiring manual installation:"
+      heading_printed=true
+    fi
+    printf '  - %s — %s\n    %s\n' "$app" "$developer" "$source"
+  done <<'EOF'
+Ports|Alexander Tapper|Reuse the original purchase email or license link.
+SwitchBar|WebCatalog|https://webcatalog.io/en/switchbar
+Sleeve|Replay Software|https://replay.software/sleeve
+EOF
+
+  if $heading_printed; then
+    echo "  Details: docs/personal-apps.md"
+  else
+    echo
+    echo "All manually installed personal apps were found."
+  fi
 }
 
 interactive_setup() {
@@ -168,6 +199,7 @@ while (($#)); do
     --gpu=*) gpu="${1#*=}" ;;
     --container=*) container="${1#*=}" ;;
     --remote-owner=*) remote_owner="${1#*=}" ;;
+    --llm-hub) llm_hub="true" ;;
     --repo=*) repo="${1#*=}" ;;
     -h | --help)
       usage
@@ -235,6 +267,10 @@ if [[ "$target" == "macos" && "$gpu" == "nvidia" ]]; then
   echo "Invalid combination: target=macos does not support gpu=nvidia" >&2
   exit 2
 fi
+if [[ "$llm_hub" == "true" && ( "$role" != "devbox" || "$target" != "macos" ) ]]; then
+  echo "Invalid combination: --llm-hub needs a macOS devbox (--devbox on a Mac)" >&2
+  exit 2
+fi
 if [[ "$target" == "wsl" && "$container" == "docker-engine" ]]; then echo "Warning: Docker Engine inside WSL is an advanced, non-default route." >&2; fi
 
 if [[ "$role" == "devbox" ]]; then
@@ -251,6 +287,8 @@ export DOTFILES_TARGET="$target"
 export DOTFILES_GPU="$gpu"
 export DOTFILES_CONTAINER="$container"
 export DOTFILES_REMOTE_OWNER="$remote_owner"
+# Unset keeps whatever this machine already has; see home/.chezmoi.toml.tmpl.
+if [[ -n "$llm_hub" ]]; then export DOTFILES_LLM_HUB="$llm_hub"; fi
 
 if ! command -v chezmoi >/dev/null 2>&1; then
   bin_dir="$HOME/.local/bin"
@@ -295,4 +333,7 @@ chezmoi "${source_args[@]}" apply
 
 echo
 echo "Dotfiles applied: profile=$profile role=$role target=$target gpu=$gpu container=$container remote-owner=$remote_owner editor=$editor personal=$personal"
+if [[ "$target" == "macos" && "$role" == "workstation" && "$personal" == "true" ]]; then
+  print_missing_personal_apps
+fi
 echo "Restart the shell with: exec zsh -l"

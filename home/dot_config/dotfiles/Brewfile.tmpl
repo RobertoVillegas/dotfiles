@@ -24,7 +24,7 @@ brew "zsh"
 {{- if eq .profile "dev" }}
 
 # Development tools.
-tap "anomalyco/tap"
+tap "letstri/tap"
 brew "act"
 brew "ast-grep"
 brew "bottom"
@@ -45,13 +45,14 @@ brew "git-lfs"
 brew "gradle"
 brew "glow"
 brew "go"
-brew "herdr"
 brew "kitlangton/tap/ghui", trusted: true
+brew "letstri/tap/druk", trusted: true
 brew "modem-dev/tap/hunk", trusted: true
 brew "httpie"
 brew "hyperfine"
 brew "imagemagick"
 brew "k6"
+brew "kondo"
 brew "lazydocker"
 brew "lazygit"
 brew "icu4c@76"
@@ -66,16 +67,16 @@ brew "shellcheck"
 brew "shfmt"
 brew "tealdeer"
 brew "tokei"
+brew "visidata"
 brew "watchexec"
 brew "watchman"
-brew "worktrunk"
 brew "yq"
-brew "anomalyco/tap/opencode", trusted: true
 {{- end }}
 
 {{- if and (eq .chezmoi.os "darwin") (eq .profile "dev") (eq .role "workstation") }}
 
 # macOS essentials.
+tap "lycorp-jp/tap"
 tap "productdevbook/tap"
 cask "1password"
 cask "1password-cli"
@@ -92,11 +93,15 @@ cask "codexbar"
 cask "cursor"
 cask "datagrip"
 cask "figma"
-cask "lazyworktree"
 cask "paper-design"
 cask "productdevbook/tap/portkiller", trusted: true
+# Lets agents read and drive iOS simulators and Android devices.
+brew "lycorp-jp/tap/sim-use", trusted: true
 cask "postman"
-cask "t3-code"
+# Nightly, matching the npm:t3 pin: the app and server must speak the same
+# protocol. The app updates itself within the nightly channel;
+# bump the npm:t3 pin in mise when a client reports a version mismatch.
+cask "t3-code@nightly"
 cask "yaak"
 
 {{- if or (eq .editor "zed") (eq .editor "both") }}
@@ -114,12 +119,18 @@ cask "orbstack"
 {{- if and (eq .chezmoi.os "darwin") (eq .profile "dev") (eq .role "devbox") }}
 
 # Headless macOS host. Tailscale and OrbStack still have app bundles, but no
-# workstation applications are installed. T3 Code is the server and control
-# surface for the agents that already live on this host.
+# workstation applications are installed. T3 Code is the main agent surface
+# and Herdr owns persistent terminals.
 cask "tailscale-app"
-cask "t3-code"
+cask "t3-code@nightly"
 {{- if or (eq .container "auto") (eq .container "orbstack") }}
 cask "orbstack"
+{{- end }}
+{{- if dig "llmHub" false . }}
+
+# Subscription hub for the tailnet (docs/llm-hub.md). local.cliproxyapi runs
+# it; `brew services` stays off so the two never fight over port 8317.
+brew "cliproxyapi"
 {{- end }}
 {{- end }}
 
@@ -132,6 +143,7 @@ brew "docker-compose"
 
 {{- if and (eq .chezmoi.os "darwin") (eq .role "workstation") .personal }}
 brew "mas"
+tap "fayazara/tap"
 cask "bartender"
 cask "batfi"
 cask "cap"
@@ -141,6 +153,7 @@ cask "discord"
 cask "reflex-app"
 cask "rocket"
 cask "scroll-reverser"
+cask "screendrop"
 cask "spotify"
 mas "Flow", id: 1423210932
 {{- end }}

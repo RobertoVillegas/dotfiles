@@ -41,6 +41,11 @@ The `openai-compatibility` block at the end of the config adds refuseless as a s
 upstream, so `/v1/models` exposes 19 models: 9 from the Mistral plan and 10 from
 refuseless. Refuseless bills its own account; it has no billing trick.
 
+The hub itself — ports, bootstrap flag, what it accepts as risk — is documented in
+[the subscription hub guide](llm-hub.md); this page covers the Mistral plan on the same
+instance. Custom Pi providers and their key files are in
+[the Pi models guide](pi-models.md).
+
 ## Consumers
 
 | Consumer | Configuration |

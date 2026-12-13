@@ -25,31 +25,37 @@ Library/Preferences
 {{ if ne .profile "dev" }}
 .config/ghostty
 .config/herdr
+.config/worktrunk
 {{ end }}
 
 {{ if ne .profile "dev" }}
+.config/agents
 .config/devbox
 .config/opencode
+.cursor
 .agents
 .claude
 .codex
+.pi
+.t3
 .local
 {{ else if eq .role "devbox" }}
 .config/ghostty
 {{ else }}
 .config/devbox
-.config/opencode
-.agents/skills/agent-browser
 .agents/skills/devbox-network
-.claude/CLAUDE.md
-.claude/skills/agent-browser
-.claude/skills/devbox-network
-.codex
 .local
 {{ end }}
 
 {{ if and (eq .role "devbox") (ne .chezmoi.os "darwin") (ne .target "wsl") }}
 .local/bin/tailscale
+{{ end }}
+
+{{/* Tailnet sharing helpers belong to the devbox that serves the apps. */}}
+{{ if or (ne .profile "dev") (ne .role "devbox") }}
+.local/bin/dev
+.local/bin/devbox-serve-gc
+.local/bin/expose
 {{ end }}
 
 {{ if ne .target "wsl" }}
@@ -63,4 +69,60 @@ Library/Preferences
 {{/* Espejear las devbox sólo tiene sentido desde la máquina donde te sientas. */}}
 {{ if ne .role "workstation" }}
 .config/herdr-mirror
+{{/* mise installs agent-desktop only on the workstation. */}}
+.agents/bin/agent-desktop
 {{ end }}
+
+{{/* Machine state and credentials. Nothing provides these paths; listing them
+     makes `chezmoi add` refuse them, so a stray add cannot commit a token. */}}
+.agents/agents.lock
+{{/* agent-desktop sessions, traces and snapshots: private desktop content. */}}
+.agent-desktop
+.agents/.skill-lock.json
+.pi/agent/pstack/.agents
+.pi/agent/pstack/agents.lock
+.pi/agent/pstack/agents
+.claude/agents/poteto-agent.md
+.claude/agents/comment-sicko.md
+.pi/agent/auth.json
+.pi/agent/models.json
+{{/* MCP OAuth tokens written by `pi mcp login`. mcp.json itself is managed:
+     it holds server URLs and references to keys, never the keys. */}}
+.pi/agent/mcp-auth.json
+{{/* Executor API key, read by the Authorization header in ~/.pi/agent/mcp.json.
+     See docs/pi-mcp.md. */}}
+.config/executor/**
+.pi/agent/models-store.json
+.pi/agent/sessions
+.claude/.credentials.json
+.claude_*
+.claude-*
+.pi/agent/claude-accounts-state.json
+.claude-accounts
+{{/* Provider API keys (refuseless, yeta, ...) that models.json reads through
+     its "!" apiKey command, after the provider's environment variable. No
+     template provides this path and it holds only secrets, so listing it
+     makes an accidental `chezmoi add` refuse instead of committing a key.
+     See docs/pi-models.md. */}}
+.config/pi/**
+{{/* CLIProxyAPI hub (docs/llm-hub.md): its config holds the access and
+     management keys and is rewritten by the management panel, and
+     ~/.cli-proxy-api holds the OAuth tokens of every signed-in account.
+     run_onchange_after_38-configure-llm-hub seeds the config once. */}}
+.config/cliproxyapi/**
+.cli-proxy-api/**
+{{ if not (dig "llmHub" false .) }}
+Library/LaunchAgents/local.cliproxyapi.plist
+{{ end }}
+{{/* aiforui.dev install token, read by run_after_29-install-aiforui-skills.
+     The skills it installs are paid content and stay unmanaged too. */}}
+.config/aiforui/**
+{{/* files-upload token (files.roberto.lol). Per-machine secret, set with
+     `files-upload --set-token`; never managed. */}}
+.config/files-upload/**
+{{/* T3 keeps tokens, sessions and databases under ~/.t3; only its settings
+     file is managed (modify_settings.json). */}}
+.t3/**
+!.t3
+!.t3/userdata
+!.t3/userdata/settings.json

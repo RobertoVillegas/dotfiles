@@ -29,7 +29,7 @@ if [ -n "${WSL_INTEROP:-}" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>
   gpu-doctor || failures=$((failures + 1))
 fi
 
-for command_name in git gh ghui jq yq mosh-server node npm pnpm bun mise herdr agy codex claude opencode pi t3 ax agent-browser fastfetch btm btop lazydocker lazygit delta druk zoxide dust duf procs just watchexec hyperfine shellcheck shfmt git-lfs tldr; do
+for command_name in git gh ghui jq yq mosh-server node npm pnpm bun mise herdr wt portless agy codex claude opencode pi t3 ax agent-browser fastfetch btm btop lazydocker lazygit delta druk zoxide dust duf procs just watchexec hyperfine shellcheck shfmt git-lfs tldr; do
   check_command "$command_name"
 done
 
@@ -60,7 +60,10 @@ if [ "$(uname -s)" = "Linux" ]; then
     fail "T3 Code background service is installed but inactive"
   fi
 elif [ "$(uname -s)" = "Darwin" ]; then
-  if [ -d "/Applications/T3 Code (Alpha).app" ] || [ -d "$HOME/Applications/T3 Code (Alpha).app" ] ||
+  # The Brewfile installs the nightly channel (Orchestrator V2); the other
+  # names cover stable installs.
+  if [ -d "/Applications/T3 Code (Nightly).app" ] || [ -d "$HOME/Applications/T3 Code (Nightly).app" ] ||
+    [ -d "/Applications/T3 Code (Alpha).app" ] || [ -d "$HOME/Applications/T3 Code (Alpha).app" ] ||
     [ -d "/Applications/T3 Code.app" ] || [ -d "$HOME/Applications/T3 Code.app" ]; then
     pass "T3 Code desktop/server app is installed"
   else
@@ -72,21 +75,166 @@ if [ "$(uname -s)" = "Darwin" ]; then
   check_command mo
 fi
 
-if [ -f "$HOME/.pi/agent/compound-engineering/install-manifest.json" ] &&
-  [ -d "$HOME/.pi/agent/agents" ] &&
-  [ -d "$HOME/.pi/agent/skills" ]; then
-  pass "LazyPi Compound Engineering catalog is installed"
+# A mise shim can exist without an active installation. Execute QMD to check.
+if qmd collection list >/dev/null 2>&1; then
+  pass "QMD is available for Pi memory search"
 else
-  fail "LazyPi Compound Engineering catalog is incomplete"
+  fail "QMD cannot run; install the pinned npm:@tobilu/qmd tool with mise"
+fi
+
+pi_settings="$HOME/.pi/agent/settings.json"
+missing_pi_packages=""
+# Names only: the pinned versions live in run_onchange_after_27-install-pi-packages
+# alone, so match settings entries with their @version stripped.
+for pi_package in \
+  npm:pi-web-access \
+  npm:@narumitw/pi-goal \
+  npm:pi-memory \
+  npm:@trevonistrevon/pi-loop \
+  npm:@vanillagreen/pi-claude-bridge; do
+  if ! [ -f "$pi_settings" ] ||
+    ! jq -e --arg package "$pi_package" \
+      '.packages[]? | select(type == "string" and sub("@[^@/]*$"; "") == $package)' \
+      "$pi_settings" >/dev/null; then
+    missing_pi_packages="${missing_pi_packages}${missing_pi_packages:+, }$pi_package"
+  fi
+done
+
+if [ -z "$missing_pi_packages" ]; then
+  pass "Managed Pi package set is installed"
+else
+  fail "Managed Pi packages are missing: $missing_pi_packages"
+fi
+
+# dotagents reports every declared skill as ok, missing or unlocked.
+if command -v dotagents >/dev/null 2>&1; then
+  skill_problems="$(cd / && dotagents list --json 2>/dev/null |
+    jq -r '[.skills[]? | select(.status != "ok") | "\(.name) (\(.status))"] | join(", ")' 2>/dev/null)" ||
+    skill_problems="unreadable dotagents state"
+  if [ -z "$skill_problems" ]; then
+    pass "Third-party Agent Skills declared in ~/.agents/agents.toml are installed"
+  else
+    fail "Third-party Agent Skills need attention: $skill_problems"
+  fi
+else
+  fail "dotagents is not installed"
+fi
+
+pi_trust="$(jq -r '.defaultProjectTrust // "ask"' "$pi_settings" 2>/dev/null || echo ask)"
+if [ "$pi_trust" = "always" ]; then
+  warn "Pi defaultProjectTrust is always; use ask or never outside known repositories"
+else
+  pass "Pi project trust defaults to $pi_trust"
+fi
+
+worktrunk_config="$HOME/.config/worktrunk/config.toml"
+if [ -f "$worktrunk_config" ] &&
+  grep -Fq 'copy-ignored = "wt step copy-ignored --require-include"' "$worktrunk_config"; then
+  pass "Worktrunk copies only repository-approved ignored files before start"
+else
+  fail "Worktrunk's guarded pre-start copy hook is missing"
+fi
+
+if command -v portless >/dev/null 2>&1; then
+  portless_diagnostic="$(portless doctor 2>&1 || true)"
+  if printf '%s' "$portless_diagnostic" | grep -q 'Summary: 0 failures, 0 warnings'; then
+    pass "Portless proxy is healthy"
+  else
+    fail "Portless doctor reported a problem"
+    printf '%s\n' "$portless_diagnostic"
+  fi
+fi
+
+if [ "$(uname -s)" = "Darwin" ]; then
+  uid="$(id -u)"
+  if launchctl print "gui/$uid/local.portless-proxy" >/dev/null 2>&1 ||
+    launchctl print "user/$uid/local.portless-proxy" >/dev/null 2>&1; then
+    pass "Portless proxy LaunchAgent is active"
+  else
+    fail "Portless proxy LaunchAgent is inactive"
+  fi
+elif command -v systemctl >/dev/null 2>&1; then
+  if systemctl --user is-active --quiet portless-proxy.service; then
+    pass "Portless proxy systemd service is active"
+  else
+    fail "Portless proxy systemd service is inactive"
+  fi
+fi
+
+if [ "$(uname -s)" = "Darwin" ]; then
+  if launchctl print "gui/$uid/local.devbox-serve-gc" >/dev/null 2>&1 ||
+    launchctl print "user/$uid/local.devbox-serve-gc" >/dev/null 2>&1; then
+    pass "Leaked-route collector LaunchAgent is loaded"
+  else
+    fail "Leaked-route collector LaunchAgent is not loaded"
+  fi
+elif command -v systemctl >/dev/null 2>&1; then
+  if systemctl --user is-active --quiet devbox-serve-gc.timer; then
+    pass "Leaked-route collector timer is active"
+  else
+    fail "Leaked-route collector timer is inactive"
+  fi
 fi
 
 if [ -n "${WSL_INTEROP:-}" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
   pass "Tailscale is owned by the Windows host"
 elif command -v tailscale >/dev/null 2>&1 && tailscale status >/dev/null 2>&1; then
   pass "Tailscale is connected"
-  tailscale serve status 2>/dev/null || true
+  serve_status="$(tailscale serve status 2>/dev/null || true)"
+  printf '%s\n' "$serve_status"
+  # One definition of a dead route: the collector's, which honours the keep
+  # list and live Portless sessions.
+  if command -v devbox-serve-gc >/dev/null 2>&1; then
+    if dead_routes="$(devbox-serve-gc --check 2>&1)"; then
+      pass "Every Tailscale Serve route has a live backend"
+    else
+      warn "Tailscale Serve routes without a live backend (devbox-serve-gc withdraws them)"
+      printf '%s\n' "$dead_routes"
+    fi
+    if leases="$(devbox-serve-gc --audit 2>&1)"; then
+      pass "Every live Tailscale Serve route has an owner and none is older than a day"
+    else
+      warn "Unowned or day-old dev leases (stop them, or list a shared port in serve-keep)"
+      printf '%s\n' "$leases"
+    fi
+  else
+    warn "devbox-serve-gc is not installed; leaked routes are never withdrawn"
+  fi
 else
   warn "Tailscale is not connected or its CLI needs setup"
+fi
+
+# CLIProxyAPI hub (docs/llm-hub.md), only while it is enabled: turning it off
+# removes the LaunchAgent and keeps the config for later.
+if [ -f "$HOME/Library/LaunchAgents/local.cliproxyapi.plist" ]; then
+  if lsof -nP -iTCP:8317 -sTCP:LISTEN >/dev/null 2>&1; then
+    pass "CLIProxyAPI hub listens on 127.0.0.1:8317"
+  else
+    fail "CLIProxyAPI hub is not listening on 8317 (log: ~/.local/state/cliproxyapi/cliproxyapi.log)"
+  fi
+  hub_exit_node="$(tailscale status --json 2>/dev/null | jq -r '.ExitNodeStatus.ID // empty' 2>/dev/null || true)"
+  if [ -n "$hub_exit_node" ]; then
+    fail "The hub routes through a Tailscale exit node: run 'tailscale set --exit-node='"
+  else
+    pass "The hub uses no exit node"
+  fi
+  hub_org="$(curl -fsS --max-time 8 https://ipinfo.io/org 2>/dev/null || true)"
+  case "$hub_org" in
+    "") warn "Could not read the hub's public network from ipinfo.io" ;;
+    *[Mm]ullvad* | *M247* | *Amazon* | *Google* | *Microsoft* | *Hetzner* | *DigitalOcean* | *OVH* | *Linode* | *Akamai* | *Vultr* | *Contabo*)
+      fail "The hub leaves through a VPN or datacenter network: $hub_org" ;;
+    *) pass "The hub leaves through $hub_org" ;;
+  esac
+  hub_accounts="$(find "$HOME/.cli-proxy-api" -maxdepth 1 -name 'claude-*.json' 2>/dev/null | wc -l | tr -d ' ')"
+  if [ "$hub_accounts" -gt 0 ]; then
+    pass "CLIProxyAPI has $hub_accounts Claude account(s) signed in"
+  else
+    warn "CLIProxyAPI has no Claude account signed in (docs/llm-hub.md)"
+  fi
+  case "$(stat -f '%Lp' "$HOME/.config/cliproxyapi/config.yaml" 2>/dev/null || stat -c '%a' "$HOME/.config/cliproxyapi/config.yaml" 2>/dev/null)" in
+    600) pass "CLIProxyAPI config has mode 600" ;;
+    *) warn "CLIProxyAPI config should have mode 600" ;;
+  esac
 fi
 
 if command -v docker >/dev/null 2>&1; then
@@ -100,10 +248,12 @@ else
 fi
 
 for instruction_file in \
+  "$HOME/.pi/agent/AGENTS.md" \
   "$HOME/.codex/AGENTS.md" \
   "$HOME/.claude/CLAUDE.md" \
   "$HOME/.config/opencode/AGENTS.md" \
   "$HOME/.agents/skills/devbox-network/SKILL.md" \
+  "$HOME/.config/devbox/serve-keep" \
   "$HOME/.agents/skills/agent-browser/SKILL.md" \
   "$HOME/.agents/skills/find-docs/SKILL.md" \
   "$HOME/.agents/skills/find-skills/SKILL.md" \

@@ -14,17 +14,22 @@ behind=0
 unknown=0
 quarantined=0
 
-# Same 24-hour window the installers enforce. A version newer than this is not
+# Same 4-hour window the installers enforce. A version newer than this is not
 # proposed: a poisoned release is usually yanked within hours, and the only way
 # these machines would reach one is by bumping a pin during that window.
-cooldown_cutoff="$(date -u -d '1 day ago' +%Y-%m-%d 2>/dev/null ||
-	date -u -v-1d +%Y-%m-%d 2>/dev/null || echo '')"
+cooldown_cutoff_epoch="$(date -u -d '4 hours ago' +%s 2>/dev/null ||
+	date -u -v-4H +%s 2>/dev/null || echo '')"
 
 strip_v() { printf '%s' "${1#v}"; }
 
-# ISO-8601 dates compare correctly as plain strings once truncated to the day.
 too_new() {
-	[ -n "${1:-}" ] && [ -n "$cooldown_cutoff" ] && [ "${1%%T*}" \> "$cooldown_cutoff" ]
+	[ -n "${1:-}" ] && [ -n "$cooldown_cutoff_epoch" ] || return 1
+	# npm timestamps include fractional seconds, while GitHub's do not. Normalize
+	# both before asking either BSD date (macOS) or GNU date (Linux) for an epoch.
+	release_date="$(printf '%s' "$1" | sed 's/\.[0-9][0-9]*Z$/Z/')"
+	release_epoch="$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$release_date" +%s 2>/dev/null ||
+		date -u -d "$release_date" +%s 2>/dev/null || echo '')"
+	[ -n "$release_epoch" ] && [ "$release_epoch" -gt "$cooldown_cutoff_epoch" ]
 }
 
 # Unauthenticated api.github.com allows 60 requests an hour, which this report
@@ -51,8 +56,10 @@ github_release_date() {
 	github_json "repos/$1/releases/latest" | jq -r '.published_at // empty' 2>/dev/null
 }
 
+# Not `npm view pkg time.<version>`: npm reads the dots in the version as nested
+# keys, prints nothing, and the quarantine silently never applies.
 npm_version_date() {
-	npm view "$1" "time.$2" 2>/dev/null | tr -d '\r'
+	npm view "$1" time --json 2>/dev/null | jq -r --arg v "$2" '.[$v] // empty' 2>/dev/null
 }
 
 github_latest_tag() {
@@ -94,7 +101,7 @@ report() {
 	fi
 
 	if too_new "${5:-}"; then
-		printf '  %-38s %-11s %-11s %s\n' "$name" "$current" "$latest" "en cuarentena, <24h"
+		printf '  %-38s %-11s %-11s %s\n' "$name" "$current" "$latest" "en cuarentena, <4h"
 		quarantined=$((quarantined + 1))
 		return
 	fi
@@ -120,7 +127,14 @@ if command -v mise >/dev/null 2>&1 && [ -f "$mise_config_file" ]; then
 		/^\[/            { in_tools = 0 }
 		in_tools && /=/ {
 			key = $0; sub(/[[:space:]]*=.*/, "", key); gsub(/["[:space:]]/, "", key)
-			val = $0; sub(/^[^=]*=[[:space:]]*/, "", val); gsub(/["[:space:]]/, "", val)
+			val = $0
+			if (val ~ /version[[:space:]]*=[[:space:]]*"/) {
+				sub(/^.*version[[:space:]]*=[[:space:]]*"/, "", val)
+				sub(/".*/, "", val)
+			} else {
+				sub(/^[^=]*=[[:space:]]*/, "", val)
+				gsub(/["[:space:]]/, "", val)
+			}
 			if (key != "" && val != "") print key, val
 		}
 	' "$mise_config_file")"
@@ -128,6 +142,25 @@ if command -v mise >/dev/null 2>&1 && [ -f "$mise_config_file" ]; then
 	# report() keeps would be discarded.
 	while read -r tool pinned; do
 		[ -n "$tool" ] || continue
+		# A prerelease pin follows its own channel: `mise latest` answers with the
+		# stable release and would call a newer nightly "adelantado al pin".
+		case "$tool:$pinned" in
+		npm:*-nightly.*)
+			package="${tool#npm:}"
+			report "$tool" "$pinned" "$(npm view "$package" dist-tags.nightly 2>/dev/null)" \
+				"$mise_config"
+			continue
+			;;
+		# Same for a release candidate or beta: `mise latest` skips prereleases
+		# and reported cf 1.0.0-rc.x as ahead of 0.15.0. npm's `latest` tag is
+		# what the package itself publishes as current.
+		npm:*-rc.* | npm:*-beta.* | npm:*-alpha.*)
+			package="${tool#npm:}"
+			report "$tool" "$pinned" "$(npm view "$package" dist-tags.latest 2>/dev/null)" \
+				"$mise_config"
+			continue
+			;;
+		esac
 		report "$tool" "$pinned" "$(mise latest "$tool" 2>/dev/null)" "$mise_config"
 	done <<EOF
 $mise_tools
@@ -146,14 +179,6 @@ if command -v claude >/dev/null 2>&1; then
 		"$scripts/…20-install-runtime-tools"
 fi
 
-if command -v prime-agent >/dev/null 2>&1; then
-	# prime-agent reporta la versión en stderr.
-	report "prime-agent" \
-		"$(prime-agent --version 2>&1 | tr -d '[:space:]')" \
-		"$(curl -fsSL https://pub-728493de92a943e2a9b2d17b4719f318.r2.dev/stable 2>/dev/null)" \
-		"$scripts/…29-install-prime-agent"
-fi
-
 if command -v ax >/dev/null 2>&1; then
 	report "ax" "$(ax --version 2>/dev/null | head -1)" \
 		"$(github_latest_release yusukebe/ax)" "$scripts/…25-install-ax" \
@@ -162,19 +187,26 @@ fi
 
 if command -v druk >/dev/null 2>&1; then
 	report "druk" "$(druk --version 2>/dev/null | head -1)" \
-		"$(github_latest_release letstri/druk)" "$scripts/…28-install-druk" \
+		"$(github_latest_release letstri/druk)" "Brewfile (brew upgrade druk)" \
 		"$(github_release_date letstri/druk)"
 fi
 
-# LazyPi corre por npx, así que no deja binario: el pin vive en el script.
-lazypi_source="$(chezmoi source-path 2>/dev/null)/$scripts/run_onchange_after_27-install-lazypi.sh.tmpl"
-if [ -f "$lazypi_source" ]; then
-	lazypi_latest="$(npm view @robzolkos/lazypi version 2>/dev/null)"
-	report "lazypi" \
-		"$(sed -n 's/.*@robzolkos\/lazypi@\([0-9][0-9.]*\).*/\1/p' "$lazypi_source" | head -1)" \
-		"$lazypi_latest" \
-		"$scripts/…27-install-lazypi" \
-		"$(npm_version_date @robzolkos/lazypi "$lazypi_latest")"
+# --- paquetes de Pi (pineados en su script) ----------------------------------
+# Se leen del script, no de ~/.pi/agent/settings.json: lo que cuenta es el pin
+# de las dotfiles, no lo que una máquina tenga instalado.
+pi_packages_source="$(chezmoi source-path 2>/dev/null)/$scripts/run_onchange_after_27-install-pi-packages.sh.tmpl"
+if [ -f "$pi_packages_source" ]; then
+	pi_packages="$(sed -n '/^packages=(/,/^)/s/^[[:space:]]*npm:\(.*\)@\([0-9][^[:space:]]*\)[[:space:]]*$/\1 \2/p' \
+		"$pi_packages_source")"
+	while read -r pi_package pinned; do
+		[ -n "$pi_package" ] || continue
+		latest="$(npm view "$pi_package" version 2>/dev/null)"
+		report "pi/$pi_package" "$pinned" "$latest" \
+			"$scripts/…27-install-pi-packages" \
+			"$(npm_version_date "$pi_package" "$latest")"
+	done <<EOF
+$pi_packages
+EOF
 fi
 
 # --- plugins de Herdr (pineados por --ref) ----------------------------------
@@ -203,7 +235,7 @@ mirror:nikok6/herdr-mirror"
 			printf '  %-38s %-11s %s\n' "$name" "$want_tag" "al día"
 		elif too_new "$(github_tag_date "$repo")"; then
 			printf '  %-38s %-11s %-11s %s\n' "$name" "$(printf '%.9s' "$have")" \
-				"$want_tag" "en cuarentena, <24h"
+				"$want_tag" "en cuarentena, <4h"
 			quarantined=$((quarantined + 1))
 		else
 			printf '  %-38s %-11s %-11s %s\n' "$name" "$(printf '%.9s' "$have")" \
@@ -234,6 +266,6 @@ if [ "$behind" -eq 0 ]; then
 else
 	printf '%d pin(s) con versión más nueva disponible.\n' "$behind"
 fi
-[ "$quarantined" -eq 0 ] || printf '%d en cuarentena por tener menos de 24 horas publicados.\n' "$quarantined"
+[ "$quarantined" -eq 0 ] || printf '%d en cuarentena por tener menos de 4 horas publicados.\n' "$quarantined"
 [ "$unknown" -eq 0 ] || printf '%d no se pudieron resolver (¿sin red o límite de la API de GitHub?).\n' "$unknown"
 printf '\n'

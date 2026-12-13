@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+export PATH="$MISE_DATA_DIR/shims:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
+
+{{- if eq .profile "dev" }}
+
+if ! command -v pi >/dev/null 2>&1; then
+  echo "pi is unavailable; cannot install pi packages." >&2
+  exit 1
+fi
+
+# This array is the source of truth for workstations and devboxes.
+#
+# Every source is pinned. An extension runs with the user's full permissions,
+# and an unpinned source would install whatever its maintainer published last
+# on the next apply, on every machine at once. Pi treats a versioned npm spec as
+# pinned and `pi install` of a new version replaces the old entry, so bumping is
+# an edit here; dotfiles-outdated reports newer releases. Pin a git source as
+# `git:host/owner/repo@<commit>`. Same 4-hour cooldown as mise: do not bump to a
+# release younger than that.
+#
+# Credentials, sessions, memory and the ~/.pi/agent/agents drop-ins stay
+# unmanaged: they are machine data, not configuration.
+packages=(
+  npm:pi-web-access@0.48.0
+  npm:@narumitw/pi-goal@0.55.12
+  npm:pi-memory@0.4.2
+  npm:@trevonistrevon/pi-loop@0.8.3
+  npm:@vanillagreen/pi-claude-bridge@5.0.7
+  # Several Claude subscriptions go through pi-claude-bridge and the
+  # claude-accounts extension in ~/.pi/agent/extensions; see docs/pi-accounts.md.
+  npm:@heyhuynhgiabuu/pi-oauth-mistral@1.1.1
+  # Mistral subscription sign-in for Pi's built-in mistral provider, and the
+  # 32k output cap on mistral-large-4; see docs/pi-models.md.
+)
+
+# Known predecessors are removed deliberately. Pi credentials, sessions and
+# provider configuration remain untouched.
+#
+# pi-mcp-adapter: Pi 0.99 ships MCP built in (~/.pi/agent/mcp.json, /mcp,
+# `pi mcp add`). An extension that registers /mcp replaces the built-in support,
+# so keeping the adapter would leave Pi ignoring its own mcp.json.
+obsolete_packages=(
+  npm:pi-mcp-adapter
+  npm:pi-claude-bridge
+  npm:pi-cursor-oauth
+  npm:@tian.zuo/pi-antigravity
+  # Replaced by ~/.pi/agent/extensions/claude-accounts, which rotates Claude
+  # through Claude Code. It held no accounts, rewired the cursor provider
+  # through its own loopback proxy, and could switch models on errors it read
+  # as quota, against the ask-before-switching rule.
+  npm:pi-multi-account
+  # Published every Cursor model in up to 18 variants (context size, speed,
+  # alias), about 250 entries that buried the Claude models in T3's picker.
+  # T3 Code has its own Cursor provider for when Cursor is wanted.
+  npm:pi-cursor-sdk
+  # Hid Pi's core tools and native codemode behind fabric_exec, and reached MCP
+  # through its own mcporter layer instead of mcp.json, so servers configured
+  # in Pi were invisible to the model. Pi 1.4 ships codemode, tool_search and
+  # parallel scripts natively; T3's delegate_task covers delegation.
+  npm:pi-fabric
+  # Neither the antigravity provider nor its tools were used once in 60 days
+  # on either host, and its web search duplicated pi-web-access.
+  npm:@estebanforge/pi-antigravity-bridge
+  # No global tier was ever configured, and /fast does not reach pi-claude, the
+  # default provider. Pi forwards serviceTier to OpenAI on its own.
+  npm:pi-service-tier
+  # Delegation in T3 Code goes through T3's delegate_task, whose children are
+  # threads on any provider; pstack maps its Task tool onto it (HARNESSES.md).
+  # Outside T3 the user works in Claude Code, which has its own subagents.
+  npm:pi-subagents
+)
+
+settings="$HOME/.pi/agent/settings.json"
+
+# Pi identifies an npm package by name, so match a settings entry with or
+# without its @version and remove it by the exact string settings holds.
+installed_entry() {
+  [ -f "$settings" ] || return 0
+  jq -r --arg s "$1" \
+    '.packages[]? | select(type == "string" and sub("@[^@/]*$"; "") == $s)' \
+    "$settings" | head -1
+}
+
+for src in "${obsolete_packages[@]}"; do
+  entry="$(installed_entry "$src")"
+  if [ -n "$entry" ]; then
+    echo "Removing obsolete $entry..."
+    pi remove "$entry"
+  fi
+done
+
+# pi-multi-account leaves files behind. Its models.json entries point at its
+# loopback proxy, which is gone once it is removed, so drop only those: the
+# numbered "-account-N" aliases and any provider routed through 127.0.0.1.
+# Pi's own models and anything else in the file stay.
+models="$HOME/.pi/agent/models.json"
+if [ -z "$(installed_entry npm:pi-multi-account)" ] &&
+  [ -f "$HOME/.pi/agent/provider-failover.json" ]; then
+  if [ -f "$models" ]; then
+    models_tmp="$(mktemp)"
+    jq '
+      if (.providers | type) == "object" then
+        .providers |= with_entries(select(
+          (.key | test("-account-[0-9]+$") | not) and
+          ((.value.baseUrl // "") | test("^https?://(127\\.0\\.0\\.1|localhost)[:/]") | not)
+        ))
+      else . end
+    ' "$models" >"$models_tmp"
+    if jq -e '(.providers // {} | length) == 0 and (del(.providers) | length) == 0' "$models_tmp" >/dev/null; then
+      rm -f "$models" "$models_tmp"
+    else
+      chmod 600 "$models_tmp"
+      mv "$models_tmp" "$models"
+    fi
+  fi
+  rm -f "$HOME/.pi/agent/provider-failover.json" \
+    "$HOME/.pi/agent/provider-failover-state.json" \
+    "$HOME/.pi/agent/provider-failover-debug.log"
+fi
+
+for src in "${packages[@]}"; do
+  if [ -f "$settings" ] &&
+    jq -e --arg s "$src" '.packages[]? | select(. == $s)' "$settings" >/dev/null; then
+    continue
+  fi
+  echo "Installing $src..."
+  pi install "$src"
+done
+
+# Pinned sources do not move here; this only reconciles each installation with
+# its declared version, e.g. after ~/.pi/agent/npm was cleared.
+pi update --extensions
+
+# Ask before loading repository-local Pi extensions, prompts, and themes. Keep
+# an explicit user choice, but do not leave fresh machines on Pi's implicit
+# default where a future upstream change could silently broaden trust.
+if [ -f "$settings" ] && [ "$(jq -r '.defaultProjectTrust // empty' "$settings")" = "" ]; then
+  settings_tmp="$(mktemp)"
+  jq '.defaultProjectTrust = "ask"' "$settings" >"$settings_tmp"
+  chmod 600 "$settings_tmp"
+  mv "$settings_tmp" "$settings"
+fi
+
+# Start on Claude through pi-claude-bridge. Without a default Pi takes the first
+# provider with a login, which on a devbox was an expired OpenAI session, and
+# T3 Code asks Pi for its default model for every new thread. Set only when no
+# default exists, so a model chosen in Pi stays.
+if [ -f "$settings" ] && [ -z "$(jq -r '(.defaultProvider // "") + (.defaultModel // "")' "$settings")" ]; then
+  settings_tmp="$(mktemp)"
+  jq '.defaultProvider = "pi-claude" | .defaultModel = "claude-opus-5-5"' "$settings" >"$settings_tmp"
+  chmod 600 "$settings_tmp"
+  mv "$settings_tmp" "$settings"
+fi
+{{- end }}

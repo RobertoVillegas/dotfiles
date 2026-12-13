@@ -2,8 +2,8 @@
 set -u
 
 # Scheduled `chezmoi update` for the devbox profile. Pulls the dotfiles repo and
-# applies it, so the scripts that track upstream versions (Prime Agent, mise
-# tools) pick up releases without a manual sync. Driven by a launchd agent on
+# applies it, so the scripts that track upstream versions (mise tools,
+# skills) pick up releases without a manual sync. Driven by a launchd agent on
 # macOS and a systemd user timer on Linux.
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
@@ -75,7 +75,11 @@ fi
 git -C "$repo" merge --ff-only "origin/$branch" >>"$log_file" 2>&1 || true
 
 status=0
-chezmoi apply >>"$log_file" 2>&1 || status=$?
+# --keep-going: one failing installer must not stop every script after it (a
+# 404 from one vendor kept devbox-gpu from applying anything for two days).
+# chezmoi does not record a failed run_onchange script, so it is retried on
+# the next run, and the non-zero status still lands in the log.
+chezmoi apply --keep-going >>"$log_file" 2>&1 || status=$?
 printf '=== %s exit %d ===\n' "$(timestamp)" "$status" >>"$log_file"
 
 # Homebrew formulae are the one part of the toolchain deliberately left rolling:
@@ -92,6 +96,22 @@ if command -v brew >/dev/null 2>&1; then
   printf '=== %s brew exit %d ===\n' "$(timestamp)" "$brew_status" >>"$log_file"
   if [ "$status" -eq 0 ]; then
     status=$brew_status
+  fi
+
+  # A running CLIProxyAPI hub keeps the old binary until it restarts
+  # (docs/llm-hub.md). Restart it once, only when brew moved it to a new version.
+  hub_version_file="$HOME/.local/state/cliproxyapi/version"
+  if [ "$(uname -s)" = "Darwin" ] && [ -f "$hub_version_file" ]; then
+    hub_version="$(brew list --versions cliproxyapi 2>/dev/null || true)"
+    if [ -n "$hub_version" ] && [ "$hub_version" != "$(cat "$hub_version_file")" ]; then
+      for domain in "gui/$(id -u)" "user/$(id -u)"; do
+        if launchctl kickstart -k "$domain/local.cliproxyapi" >/dev/null 2>&1; then
+          printf '%s\n' "$hub_version" >"$hub_version_file"
+          printf '=== %s restarted CLIProxyAPI: %s ===\n' "$(timestamp)" "$hub_version" >>"$log_file"
+          break
+        fi
+      done
+    fi
   fi
 fi
 

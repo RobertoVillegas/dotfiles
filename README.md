@@ -217,6 +217,10 @@ regresan por la tailnet.
                         Portless (dev servers HTTP) · Tailscale Serve (TCP)
 ```
 
+El plan de Mistral servido por el mismo CLIProxyAPI (allowance de Vibe, tareas
+auxiliares de Hermes y modelos de pi) está en la
+[guía de Mistral](docs/mistral-cpa.md).
+
 ## Minimal
 
 Para una máquina ligera con shell, Git, tmux, mise y utilidades de terminal:

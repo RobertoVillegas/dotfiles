@@ -18,8 +18,25 @@ fi
 
 # attribution: empty strings, not `false`, which Claude Code before 2.1.281
 # rejects together with the rest of the file.
+#
+# hooks.PostToolUse: one entry for executor-secret-guard, which masks env
+# blocks, passwords and tokens in Executor results before Claude reads them.
+# Other entries (Herdr, Orca) stay; ours is replaced, never duplicated.
 printf '%s' "$current" | jq '
   .model = "opus[1m]"
   | .theme = "auto"
   | .attribution = { "commit": "", "pr": "", "sessionUrl": false }
+  | .hooks = (.hooks // {})
+  | .hooks.PostToolUse = (
+      ((.hooks.PostToolUse // [])
+        | map(select(((.hooks // []) | map(.command // "" | contains("executor-secret-guard")) | any) | not)))
+      + [{
+          "matcher": "mcp__executor__.*",
+          "hooks": [{
+            "type": "command",
+            "command": "\"$HOME/.agents/bin/executor-secret-guard\" claude-hook",
+            "timeout": 15
+          }]
+        }]
+    )
 '

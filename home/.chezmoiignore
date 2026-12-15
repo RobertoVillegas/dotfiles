@@ -38,13 +38,22 @@ Library/Preferences
 .codex
 .pi
 .t3
-.local
+.local/**
 {{ else if eq .role "devbox" }}
 .config/ghostty
 {{ else }}
 .config/devbox
 .agents/skills/devbox-network
-.local
+.local/**
+{{ end }}
+
+{{/* executor-pipe backs the secret-safe-executor skill, which every dev machine
+     installs, so it is the one .local entry they all get. .local/** above keeps
+     the directories themselves visible so this exception can reach the file. */}}
+{{ if eq .profile "dev" }}
+!.local
+!.local/bin
+!.local/bin/executor-pipe
 {{ end }}
 
 {{ if and (eq .role "devbox") (ne .chezmoi.os "darwin") (ne .target "wsl") }}

@@ -29,6 +29,8 @@ The first time you write to a new kind of target, rehearse steps 3–5 with a fa
 - Error messages and non-JSON replies print as `<redacted:N>`. When you need one to debug, rerun with `--show-errors`: it prints the text with only the `--secrets` values masked, so a secret the target already held can show. Use it on calls that do not read stored secrets.
 - `executor-pipe` runs its redaction self-test before every call and refuses to send if it fails.
 - Deploy, restart and other calls with no secret in their input can stay on the MCP tools.
+- Return only the fields you need from reads. `applicationOne`, `composeOne` and the database `*One` reads carry the env block, passwords and webhook tokens next to everything else.
+- `executor-secret-guard` masks env blocks, passwords, tokens and keys in every Executor result before you read them (Pi extension, Claude Code PostToolUse hook). It is a backstop for a read that forgot to filter, not a way to move secrets: a value whose name does not look secret can still pass. A `<redacted:N>` in a result means the guard caught something; filter that read instead of working around it.
 
 ## When a secret is exposed
 

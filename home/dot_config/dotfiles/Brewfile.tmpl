@@ -144,12 +144,16 @@ brew "docker-compose"
 {{- if and (eq .chezmoi.os "darwin") (eq .role "workstation") .personal }}
 brew "mas"
 tap "fayazara/tap"
+# Pond keeps its cask in the app repository rather than a homebrew-* repo,
+# so the tap needs the explicit URL.
+tap "raphaelsalaja/pond", "https://github.com/raphaelsalaja/pond"
 cask "bartender"
 cask "batfi"
 cask "cap"
 cask "cleanshot"
 cask "cryptomator"
 cask "discord"
+cask "raphaelsalaja/pond/pond", trusted: true
 cask "reflex-app"
 cask "rocket"
 cask "scroll-reverser"

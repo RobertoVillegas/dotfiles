@@ -157,8 +157,8 @@ El perfil devbox prepara una máquina macOS o Linux para trabajar remotamente:
   siguen upstream mediante dotagents.
 - Fastfetch, bottom/btop y utilidades modernas para procesos, disco, tareas y archivos.
 - LazyGit y Delta para Git, ghui para pull requests y LazyDocker para contenedores.
-- Druk como editor TUI ligero y terminal-code (`tode`) para ejecutar una
-  experiencia compatible con VS Code dentro de la terminal.
+- terminal-code (`tode`) para ejecutar una experiencia compatible con VS Code
+  dentro de la terminal.
 - Mole (`mo`) para mantenimiento y análisis interactivo de macOS.
 - Portless para servicios HTTP con exposición privada por Tailscale y teardown
   ligado al proceso; Tailscale Serve directo queda para TCP y fallbacks.
@@ -380,7 +380,6 @@ Las versiones viven junto a cada instalador:
 | Paquetes de Pi | `run_onchange_after_27-install-pi-packages.sh.tmpl` |
 | Skills de terceros (siguen upstream) | `dot_agents/agents.toml.tmpl` |
 | T3 Code (nightly) | `npm:t3` en mise + cask `t3-code@nightly` |
-| Druk | `dot_config/dotfiles/Brewfile.tmpl` (`letstri/tap`) |
 | Ax y terminal-code | su propio `run_onchange_after_*` |
 | Plugins de Herdr | `run_onchange_after_30-install-herdr-plugins.sh.tmpl` (`--ref`) |
 

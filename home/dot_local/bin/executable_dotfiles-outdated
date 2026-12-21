@@ -7,7 +7,7 @@ set -u
 # definition the latest version satisfying the request.
 
 export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
-PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:$HOME/.druk/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
+PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
 export PATH
 
 behind=0
@@ -183,12 +183,6 @@ if command -v ax >/dev/null 2>&1; then
 	report "ax" "$(ax --version 2>/dev/null | head -1)" \
 		"$(github_latest_release yusukebe/ax)" "$scripts/…25-install-ax" \
 		"$(github_release_date yusukebe/ax)"
-fi
-
-if command -v druk >/dev/null 2>&1; then
-	report "druk" "$(druk --version 2>/dev/null | head -1)" \
-		"$(github_latest_release letstri/druk)" "Brewfile (brew upgrade druk)" \
-		"$(github_release_date letstri/druk)"
 fi
 
 # --- paquetes de Pi (pineados en su script) ----------------------------------

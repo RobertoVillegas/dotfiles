@@ -18,7 +18,7 @@ State the harness you detected in your first reply.
 
 pstack's `Task` tool is T3's `delegate_task`. Each child is a T3 thread the user can open. Running `/poteto-mode` authorizes delegation.
 
-Before the first delegation, call `orchestrator_capabilities` for the provider instances and models that can run a child now, and read the `delegate_task` schema with `describeTool`. Prefer the Pi instance with Claude Opus 5.5, so the child keeps Pi's extensions and pstack.
+Before the first delegation, call `orchestrator_capabilities` for the provider instances and models that can run a child now, and read the `delegate_task` schema with `describeTool`. Prefer the Pi instance with Claude Opus 5.6, so the child keeps Pi's extensions and pstack.
 
 The child receives only the task text and its role, never your history, so every task is self-contained: goal, repository path, branch, what done means, and what to report back.
 
@@ -29,7 +29,7 @@ The child receives only the task text and its role, never your history, so every
 | `subagent_type: "generalPurpose"` | the task alone |
 | `readonly: true` | `role: "review"` and `runtimeMode: "approval-required"` |
 | `run_in_background: true`, or any task | `mode: "async"`, then `task_status` until it finishes |
-| model `claude-opus-5-5-<effort>`, `inherit-parent` or `auto` | `target: { providerInstanceId, model }` for Opus 5.5 from `orchestrator_capabilities` |
+| model `claude-opus-5-6-<effort>`, `inherit-parent` or `auto` | `target: { providerInstanceId, model }` for Opus 5.6 from `orchestrator_capabilities` |
 | one worktree or directory per attempt | a Worktrunk worktree per attempt, its path in the task |
 
 Rules in T3 0.1.x:
@@ -50,7 +50,7 @@ pstack's `Task` tool is Claude Code's `Agent` tool. `poteto-agent` and `comment-
 | `subagent_type: "generalPurpose"` | `subagent_type: "general-purpose"` |
 | `readonly: true` | `subagent_type: "Explore"` for search, `comment-sicko` for review |
 | `run_in_background: true` | the default: agents run in the background and report when done |
-| model `claude-opus-5-5-<effort>` | `model: "opus"` and `effort: "<effort>"` |
+| model `claude-opus-5-6-<effort>` | `model: "opus"` and `effort: "<effort>"` |
 | model `inherit-parent` or `auto` | no `model` |
 | one worktree or directory per attempt | `isolation: "worktree"` |
 
@@ -68,7 +68,7 @@ pstack's `Task` tool is Claude Code's `Agent` tool. `poteto-agent` and `comment-
 
 ## Every harness
 
-Model roles come from `~/.cursor/rules/pstack-models.mdc`, which chezmoi manages for this machine. Every role runs Claude Opus 5.5, so a panel such as `interrogate reviewers` is several independent Opus runs, not different model families. When those runs agree, the agreement is weaker evidence than pstack assumes, and the report must say so.
+Model roles come from `~/.cursor/rules/pstack-models.mdc`, which chezmoi manages for this machine. Every role runs Claude Opus 5.6, so a panel such as `interrogate reviewers` is several independent Opus runs, not different model families. When those runs agree, the agreement is weaker evidence than pstack assumes, and the report must say so.
 
 - **Custom Mode.** None. The mode lasts until the task ends or the user says "new task". The user starts each task with `/poteto-mode`.
 - **Cloud subagents, `/in-cloud`, Cursor Projects.** None here. Run parallel work in local worktrees, and long-lived processes in Herdr.

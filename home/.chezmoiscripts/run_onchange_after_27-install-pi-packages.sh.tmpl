@@ -150,7 +150,7 @@ fi
 # default exists, so a model chosen in Pi stays.
 if [ -f "$settings" ] && [ -z "$(jq -r '(.defaultProvider // "") + (.defaultModel // "")' "$settings")" ]; then
   settings_tmp="$(mktemp)"
-  jq '.defaultProvider = "pi-claude" | .defaultModel = "claude-opus-5-5"' "$settings" >"$settings_tmp"
+  jq '.defaultProvider = "pi-claude" | .defaultModel = "claude-opus-5-6"' "$settings" >"$settings_tmp"
   chmod 600 "$settings_tmp"
   mv "$settings_tmp" "$settings"
 fi

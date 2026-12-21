@@ -81,7 +81,7 @@ chezmoi apply
   MCP server, so `Task` becomes `delegate_task`), or Pi alone (no subagents;
   the roles run in sequence). Every pstack prompt reads it first.
 - The models rule lives at Cursor's path because the skills read it from there.
-  Every role runs Claude Opus 5.5.
+  Every role runs Claude Opus 5.6.
 - `poteto-mode` declares `name: Poteto Mode`. dotagents' wildcard skips that
   name, so the manifest lists it explicitly, and Pi cannot reach it through
   `/skill:`, which is why the `/poteto-mode` prompt template exists.

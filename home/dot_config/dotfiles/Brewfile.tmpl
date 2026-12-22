@@ -94,6 +94,8 @@ cask "figma"
 cask "paper-design"
 # Lets agents read and drive iOS simulators and Android devices.
 brew "lycorp-jp/tap/sim-use", trusted: true
+# adb, which sim-use drives Android devices through.
+cask "android-platform-tools"
 cask "postman"
 # Nightly, matching the npm:t3 pin: the app and server must speak the same
 # protocol. The app updates itself within the nightly channel;

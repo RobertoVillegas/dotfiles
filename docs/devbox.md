@@ -12,10 +12,9 @@ Tailscale, OrbStack, and agent CLIs are reused or updated in place.
 
 ## Automated setup
 
-The role installs the portable development toolchain, Mosh, Hunk, Herdr,
-Worktrunk, Portless, the `herdr-file-viewer` and Termscope plugins, agent CLIs,
-Ax, Agent Browser,
-the shared devbox context, global networking, browser-automation, Herdr,
+The role installs the portable development toolchain, Mosh, Hunk, tmux,
+Worktrunk, Portless, agent CLIs, Ax, Agent Browser,
+the shared devbox context, global networking, browser-automation,
 skill-discovery, Context7 documentation skills, and the reviewed Pi extension
 set shared with workstations. macOS receives Tailscale and OrbStack; Linux
 receives Docker clients but leaves the daemon to the distribution package
@@ -28,8 +27,8 @@ on native Linux the official systemd user service is installed once. Pairing,
 Tailscale Serve, projects, and Git workspace policy require deliberate setup and
 are documented in [T3 Code](t3-code.md).
 
-T3 Code is the main way agents are driven, and Herdr is the persistent terminal
-runtime on the devbox. Orca is no longer installed; a host that still has the
+T3 Code is the main way agents are driven, and tmux holds persistent terminals
+on the devbox. Orca is no longer installed; a host that still has the
 app keeps it until it is removed by hand.
 
 The CLI toolbox includes Fastfetch, bottom, btop, dust, duf, procs, just,
@@ -244,7 +243,6 @@ Claude Code receives symlinks to the same directories under
 from dotagents; [Agent skills](skills.md) explains the split. Pi also receives
 the shared devbox policy through `~/.pi/agent/AGENTS.md`.
 
-- `herdr` teaches agents to inspect and control Herdr only from a managed pane.
 - `find-skills` searches the public agent-skills ecosystem.
 - `find-docs` is Context7's official documentation lookup workflow.
 - `grilling`, `wait-what`, `diagnosing-bugs`, `prototype`, and
@@ -258,19 +256,10 @@ the shared devbox policy through `~/.pi/agent/AGENTS.md`.
 - `agent-browser` and `devbox-network` cover browser automation and leased,
   private service exposure.
 
-Herdr's `run_after_31-install-herdr-integrations.sh.tmpl` installs or refreshes
-the Codex, Pi, Claude Code, and OpenCode integrations when their CLI and config
-directory exist. These are local configuration operations and do not restart
-running agents or Herdr servers. Check the result with `herdr integration status`.
-
-Codex 0.157+ can run hooks and tools through a shared daemon that has another
-pane's environment ([Herdr #4649](https://github.com/herdrdev/herdr/issues/4649)).
-The integration script disables `daemon_auto_start` on versions that expose
-that feature. An existing daemon stays running: launch `codex --no-daemon` from
-inside Herdr to bypass it, or `codex --no-daemon resume <session-id>` to resume
-an available session. An active daemon-owned session may remain locked. Leave
-working sessions running and start a fresh session instead. Installing hooks
-does not retrofit the missing `HERDR_*` environment into an existing session.
+Herdr was retired on 2026-12-21. `run_onchange_after_31-remove-herdr.sh.tmpl`
+removes its Codex, Pi, Claude Code, and OpenCode integrations from hosts that
+still have them, then uninstalls the binary; its configuration and skill go
+through `.chezmoiremove`.
 
 ## Integrating devbox pull requests
 

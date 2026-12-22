@@ -30,7 +30,7 @@ client sessions, provider tokens, projects, threads, branches, or worktrees.
 | Codex / Claude / OpenCode / Pi | coding-agent execution and their own authentication |
 | Git | branches and history |
 | Worktrunk | worktrees |
-| Herdr | independent persistent terminal workflows |
+| tmux | independent persistent terminal workflows |
 | Pi packages | Pi extensions, including `pi-claude-bridge` |
 
 ## Version and channel
@@ -236,11 +236,11 @@ Select **New worktree** only when explicitly abandoning this policy. Worktrunk
 remains the source of branch/worktree naming and lifecycle. The concurrency rule
 is simple: **one writer per checkout**.
 
-Herdr remains an independent terminal-first fallback:
+tmux remains an independent terminal-first fallback:
 
 ```sh
 ssh DEVBOX
-herdr
+tmux new -A -s main
 ```
 
 ## Pi as a provider
@@ -370,7 +370,7 @@ Then verify behavior from the clients:
 4. The chosen thread uses **Current checkout** and does not create a `t3code/*`
    branch or worktree.
 5. Closing a client does not stop the Linux service or macOS server.
-6. `ssh DEVBOX` and `herdr` still work independently.
+6. `ssh DEVBOX` and tmux still work independently.
 
 The server owns T3-created threads and provider sessions. This does not imply
 that every thread created earlier in a provider's standalone CLI is automatically

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Owns a few keys of ~/.claude/settings.json and leaves the rest alone: Herdr
-# adds its own hook there, so replacing the whole file would fight it on every
-# apply.
+# Owns a few keys of ~/.claude/settings.json and leaves the rest alone: other
+# tools add their own hooks there, so replacing the whole file would fight them
+# on every apply.
 #
 # chezmoi passes the current file on stdin and writes back stdout. Without jq
 # (the first apply of a bootstrap runs before the Brewfile), the file passes
@@ -21,7 +21,7 @@ fi
 #
 # hooks.PostToolUse: one entry for executor-secret-guard, which masks env
 # blocks, passwords and tokens in Executor results before Claude reads them.
-# Other entries (Herdr, Orca) stay; ours is replaced, never duplicated.
+# Other entries stay; ours is replaced, never duplicated.
 printf '%s' "$current" | jq '
   .model = "opus[1m]"
   | .theme = "auto"

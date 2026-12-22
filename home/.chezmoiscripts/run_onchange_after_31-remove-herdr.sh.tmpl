@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
+
+{{- if eq .profile "dev" }}
+
+# Herdr was retired on 2026-12-21: terminals outside T3 run in tmux or Rex.
+# Its agent integrations live inside each agent's own configuration (hooks in
+# ~/.claude/settings.json and ~/.codex/hooks.json, a Pi extension, an OpenCode
+# plugin), so herdr removes them itself while its binary is still on disk, and
+# then mise drops the binary. A running Herdr server is left alone; it exits
+# with its session. On a host that never had Herdr this does nothing.
+# The installed binary, not the shim: once the pin is gone from config.toml,
+# mise's shim refuses to run herdr and the integrations would stay behind.
+herdr_bin=""
+for candidate in "$MISE_DATA_DIR"/installs/herdr/*/herdr; do
+  [ -x "$candidate" ] && herdr_bin="$candidate" && break
+done
+
+if [ -n "$herdr_bin" ]; then
+  status="$("$herdr_bin" integration status 2>/dev/null || true)"
+  for agent in pi claude codex opencode; do
+    line="$(grep "^$agent: " <<<"$status" || true)"
+    if [ -n "$line" ] && ! grep -q "not installed" <<<"$line"; then
+      echo "Removing Herdr's $agent integration..."
+      "$herdr_bin" integration uninstall "$agent"
+    fi
+  done
+fi
+
+if command -v mise >/dev/null 2>&1 && [ -d "$MISE_DATA_DIR/installs/herdr" ]; then
+  mise uninstall --all herdr
+fi
+{{- end }}

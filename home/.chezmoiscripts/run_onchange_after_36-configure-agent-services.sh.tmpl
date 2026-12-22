@@ -13,7 +13,7 @@ export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/homebrew/bin:/usr/bin:/b
 uid="$(id -u)"
 
 # Retire the headless Orca runtime from hosts that still have it. Orca is no
-# longer installed; Herdr owns persistent devbox terminals.
+# longer installed; tmux holds persistent devbox terminals.
 for domain in "gui/$uid" "user/$uid"; do
   launchctl bootout "$domain/local.orca-serve" 2>/dev/null || true
 done

@@ -29,7 +29,7 @@ if [ -n "${WSL_INTEROP:-}" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>
   gpu-doctor || failures=$((failures + 1))
 fi
 
-for command_name in git gh ghui jq yq mosh-server node npm pnpm bun mise herdr wt portless agy codex claude opencode pi t3 ax agent-browser fastfetch btm btop lazydocker lazygit delta zoxide dust duf procs just watchexec hyperfine shellcheck shfmt git-lfs tldr; do
+for command_name in git gh ghui jq yq mosh-server node npm pnpm bun mise wt portless agy codex claude opencode pi t3 ax agent-browser fastfetch btm btop lazydocker lazygit delta zoxide dust duf procs just watchexec hyperfine shellcheck shfmt git-lfs tldr; do
   check_command "$command_name"
 done
 
@@ -255,8 +255,7 @@ for instruction_file in \
   "$HOME/.config/devbox/serve-keep" \
   "$HOME/.agents/skills/agent-browser/SKILL.md" \
   "$HOME/.agents/skills/find-docs/SKILL.md" \
-  "$HOME/.agents/skills/find-skills/SKILL.md" \
-  "$HOME/.agents/skills/herdr/SKILL.md"; do
+  "$HOME/.agents/skills/find-skills/SKILL.md"; do
   if [ -e "$instruction_file" ]; then
     pass "$instruction_file"
   else

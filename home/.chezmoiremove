@@ -31,3 +31,10 @@
 .pi/agent/agents/comment-sicko.md
 {{/* Renamed to HARNESSES.md when pstack gained Claude Code and T3. */}}
 .pi/agent/pstack/PI.md
+
+{{/* Herdr, retired on 2026-12-21: its config, plugins, mirror hosts and skill.
+     run_onchange_after_31-remove-herdr removes its agent integrations and binary. */}}
+.config/herdr
+.config/herdr-mirror
+.agents/skills/herdr
+.claude/skills/herdr

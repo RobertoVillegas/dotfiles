@@ -71,9 +71,9 @@ pstack's `Task` tool is Claude Code's `Agent` tool. `poteto-agent` and `comment-
 Model roles come from `~/.cursor/rules/pstack-models.mdc`, which chezmoi manages for this machine. Every role runs Claude Opus 5.6, so a panel such as `interrogate reviewers` is several independent Opus runs, not different model families. When those runs agree, the agreement is weaker evidence than pstack assumes, and the report must say so.
 
 - **Custom Mode.** None. The mode lasts until the task ends or the user says "new task". The user starts each task with `/poteto-mode`.
-- **Cloud subagents, `/in-cloud`, Cursor Projects.** None here. Run parallel work in local worktrees, and long-lived processes in Herdr.
+- **Cloud subagents, `/in-cloud`, Cursor Projects.** None here. Run parallel work in local worktrees, and long-lived processes in tmux.
 - **`/deslop` from `cursor-team-kit`.** Not installed. Do the same pass by hand before a commit: remove narrating comments, unsupported guards, dead compatibility paths, and unrelated edits.
-- **`control-ui`.** Use the `agent-browser` skill where it exists, or the harness's browser tools. **`control-cli`.** Run the CLI directly, or in Herdr when it is interactive.
+- **`control-ui`.** Use the `agent-browser` skill where it exists, or the harness's browser tools. **`control-cli`.** Run the CLI directly, or in tmux when it is interactive.
 - **`create-skill`.** Use the `writing-for-agents` skill. Personal skills live in the dotfiles repo under `home/dot_agents/skills/`, not in `~/.cursor/skills/`.
 - **Project skills** (`.cursor/skills/verify-<app>/`). Write them to `.agents/skills/verify-<app>/` in the repository.
 - **Origin.** Not available. Use `gh`.

@@ -44,7 +44,7 @@ flowchart TD
 
     scripts --> brew["Homebrew<br/>Brewfile"]
     scripts --> mise["mise<br/>Node · pnpm · Bun · CLIs"]
-    scripts --> agents["Agentes + CLIs<br/>ax · agent-browser · pi<br/>herdr · worktrunk"]
+    scripts --> agents["Agentes + CLIs<br/>ax · agent-browser · pi<br/>tmux · worktrunk"]
     scripts --> auto["dotfiles-autoupdate<br/>+ agent services"]
 
     tpl --> done(["Entorno listo · idempotente"])
@@ -69,10 +69,10 @@ ejemplo, `dot_zshrc.tmpl` produce `~/.zshrc`, mientras que `executable_` y
 ## Workstation
 
 La workstation incluye Zsh, Oh My Zsh, Pure, Ghostty, Git, mise, herramientas
-de desarrollo, agentes de código y aplicaciones como Raycast, 1Password,
+de desarrollo, agentes de código y aplicaciones como Tinycast, 1Password,
 Tailscale y Zen. Durante el setup se puede elegir Zed, VS Code, ambos o ninguno.
-Las skills portables de Herdr, descubrimiento y documentación actual se
-comparten con el perfil devbox.
+Las skills portables de descubrimiento y documentación actual se comparten con
+el perfil devbox.
 
 Las skills viven una sola vez en `~/.agents/skills`: chezmoi instala las
 personales y [dotagents](https://github.com/getsentry/dotagents) las de terceros
@@ -146,15 +146,15 @@ exec zsh -l
 El perfil devbox prepara una máquina macOS o Linux para trabajar remotamente:
 
 - SSH y Mosh sobre Tailscale.
-- Herdr, Hunk, tmux y herramientas de terminal.
+- Hunk, tmux y herramientas de terminal.
 - T3 Code (Orchestrator V2, canal nightly) como control surface de Codex,
   Claude Code, OpenCode y Pi, con delegación entre ellos.
 - Node LTS, npm, pnpm, Bun y CLIs globales administrados por mise.
 - Antigravity, Codex, Claude Code, OpenCode y Pi.
 - Ax y Agent Browser para acceso y automatización web.
 - Context7 por CLI para consultar documentación actual, sin MCP.
-- Skills globales para Herdr, descubrimiento y documentación; las de terceros
-  siguen upstream mediante dotagents.
+- Skills globales para descubrimiento y documentación; las de terceros siguen
+  upstream mediante dotagents.
 - Fastfetch, bottom/btop y utilidades modernas para procesos, disco, tareas y archivos.
 - LazyGit y Delta para Git, ghui para pull requests y LazyDocker para contenedores.
 - terminal-code (`tode`) para ejecutar una experiencia compatible con VS Code
@@ -190,7 +190,7 @@ las demás máquinas apuntan a ella. Las reglas y el riesgo están en la
 ### Flujo remoto
 
 Trabajas en el devbox desde la workstation o el móvil sobre Tailscale: las
-sesiones viven en Herdr, los agentes reparten el trabajo, y los servicios
+sesiones viven en tmux, los agentes reparten el trabajo, y los servicios
 regresan por la tailnet.
 
 ```text
@@ -263,7 +263,7 @@ dotfiles-autoupdate                              # forzar una ahora
 ```
 
 Esa misma corrida hace `brew update && brew upgrade --formula` y un `brew
-cleanup`. Los casks quedan fuera a propósito: subir 1Password, Ghostty o Raycast
+cleanup`. Los casks quedan fuera a propósito: subir 1Password, Ghostty o Tinycast
 sin supervisión reinicia una app que puedes estar usando. Para esos:
 
 ```sh
@@ -362,7 +362,7 @@ robada sería ejecución de código en las dos devbox. Cuatro capas:
    `minimum_release_age_excludes`: su proveedor ya tiene acceso total a la
    máquina y T3 exige versiones mínimas que cambian con cada release. Claude Code
    y OpenCode se actualizan solos fuera de mise. Las extensiones de terceros
-   (paquetes de Pi, plugins de Herdr, skills) siguen en cuarentena.
+   (paquetes de Pi, skills) siguen en cuarentena.
 
 ### Política de versiones
 
@@ -375,13 +375,12 @@ Las versiones viven junto a cada instalador:
 
 | Herramienta | Dónde |
 | --- | --- |
-| node, pnpm, bun, Herdr, Worktrunk y CLIs de npm como Portless | `dot_config/mise/config.toml.tmpl` |
+| node, pnpm, bun, Worktrunk y CLIs de npm como Portless | `dot_config/mise/config.toml.tmpl` |
 | Claude Code y OpenCode (piso, se autoactualizan) | `run_onchange_after_20-install-runtime-tools.sh.tmpl` |
 | Paquetes de Pi | `run_onchange_after_27-install-pi-packages.sh.tmpl` |
 | Skills de terceros (siguen upstream) | `dot_agents/agents.toml.tmpl` |
 | T3 Code (nightly) | `npm:t3` en mise + cask `t3-code@nightly` |
 | Ax y terminal-code | su propio `run_onchange_after_*` |
-| Plugins de Herdr | `run_onchange_after_30-install-herdr-plugins.sh.tmpl` (`--ref`) |
 
 Antigravity es la excepción: su instalador sólo acepta `--dir` y siempre baja la
 release actual, así que queda en la versión del día en que se instaló la máquina.

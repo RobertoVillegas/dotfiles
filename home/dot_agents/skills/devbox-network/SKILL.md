@@ -9,7 +9,7 @@ Treat every exposed process as a lease: one owner, one route, and a route that e
 
 ## Workflow
 
-1. Read repository instructions, manifests, lockfiles, and start scripts. Reuse its package manager and an existing Herdr pane when the current agent is already Herdr-managed.
+1. Read repository instructions, manifests, lockfiles, and start scripts. Reuse its package manager.
 2. Inspect listeners, `dev list`, `tailscale serve status`, `devbox-serve-gc --check`, and `devbox-serve-gc --audit`. Resolve ownership before replacing a route or stopping a process.
 3. For HTTP, run the real foreground command as `dev <name> <command...>` (Portless with Tailscale on). Pass a name only when repository inference is ambiguous. Worktree branch prefixes provide route isolation.
 4. For raw TCP or an HTTP server Portless cannot front, bind the backend to loopback and run `expose <port> -- <command...>` (or `expose <port>` for a service already running). It holds a foreground Serve session, so the route ends with the process even under SIGKILL. See `expose --help`.
@@ -26,7 +26,7 @@ A lease whose owner never exits never ends. `devbox-serve-gc --audit` lists live
 ## Rules
 
 - Every route is a foreground lease (`dev` or `expose`). Reserve `tailscale serve --bg` for a service shared on purpose, and add its port to `~/.config/devbox/serve-keep` in the dotfiles.
-- Never detach a lease: no `&`, `nohup`, `setsid`, `disown`, or a daemon mode of the dev server itself. Run it in the foreground of a Herdr pane, a terminal, or your harness's background-task feature, which ends it with the session. A detached server outlives the session that owned it.
+- Never detach a lease: no `&`, `nohup`, `setsid`, `disown`, or a daemon mode of the dev server itself. Run it in the foreground of a tmux pane, a terminal, or your harness's background-task feature, which ends it with the session. A detached server outlives the session that owned it.
 - Keep sharing inside the tailnet. Tailscale Funnel, `--funnel`, `--ngrok`, `--lan`, or another public tunnel require an explicit user request.
 - Bind to loopback. Use `0.0.0.0` only when loopback plus Serve cannot support the application and the user accepts broader LAN exposure.
 - Use `--force` only after proving the existing route belongs to the same project and the user intended replacement.

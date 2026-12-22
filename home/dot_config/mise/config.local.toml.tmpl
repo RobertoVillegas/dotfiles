@@ -16,7 +16,7 @@
 # shims and prompts leave updates to it. That matters: in mise 2026.10.11 a check
 # claimed by a shim launch re-runs `__tool-update` through the same shim, so the
 # tool itself receives those arguments, exits 2, and the day's check is spent
-# without an update. herdr's integration script launches codex that way.
+# without an update.
 # On Linux it needs lingering (`loginctl enable-linger`) to run without a login.
 [bootstrap.services.mise-tool-update]
 builtin = "tool-update"

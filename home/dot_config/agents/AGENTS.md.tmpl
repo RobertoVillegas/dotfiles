@@ -32,8 +32,8 @@
 ## Agent runtimes
 
 - The user drives agents mainly through T3 Code, which runs on this host and is reached from client devices over the tailnet. T3 owns its projects, threads, and terminals.
-- Herdr is for independent persistent terminal work outside T3, such as long-lived processes and the occasional agent session.
-- T3 and Herdr must not own the same terminal, process, or writable checkout. Control a Herdr session only from the runtime context exported to the current agent.
+- tmux is for independent persistent terminal work outside T3, such as long-lived processes and the occasional agent session.
+- T3 and tmux must not own the same terminal, process, or writable checkout.
 
 ## Networking
 

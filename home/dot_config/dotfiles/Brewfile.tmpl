@@ -74,24 +74,24 @@ brew "yq"
 {{- if and (eq .chezmoi.os "darwin") (eq .profile "dev") (eq .role "workstation") }}
 
 # macOS essentials.
+tap "anomalyco/tap"
 tap "lycorp-jp/tap"
-tap "productdevbook/tap"
 cask "1password"
 cask "1password-cli"
 cask "ghostty"
 cask "handy"
+# Local voice dictation.
+cask "anomalyco/tap/hex", trusted: true
 cask "lasso-app"
 cask "font-jetbrains-mono-nerd-font"
 cask "raycast"
 cask "tailscale-app"
 cask "zen"
 
-cask "bruno"
 cask "codexbar"
 cask "datagrip"
 cask "figma"
 cask "paper-design"
-cask "productdevbook/tap/portkiller", trusted: true
 # Lets agents read and drive iOS simulators and Android devices.
 brew "lycorp-jp/tap/sim-use", trusted: true
 cask "postman"
@@ -99,7 +99,6 @@ cask "postman"
 # protocol. The app updates itself within the nightly channel;
 # bump the npm:t3 pin in mise when a client reports a version mismatch.
 cask "t3-code@nightly"
-cask "yaak"
 
 {{- if or (eq .editor "zed") (eq .editor "both") }}
 cask "zed"
@@ -146,15 +145,13 @@ tap "fayazara/tap"
 tap "raphaelsalaja/pond", "https://github.com/raphaelsalaja/pond"
 cask "bartender"
 cask "batfi"
-cask "cap"
-cask "cleanshot"
-cask "cryptomator"
 cask "discord"
 cask "raphaelsalaja/pond/pond", trusted: true
 cask "reflex-app"
-cask "rocket"
 cask "scroll-reverser"
 cask "screendrop"
 cask "spotify"
+# Launcher; its settings export lives in tinycast/ at the repository root.
+cask "tinycast"
 mas "Flow", id: 1423210932
 {{- end }}

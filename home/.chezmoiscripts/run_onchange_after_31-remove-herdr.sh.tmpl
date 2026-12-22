@@ -12,12 +12,12 @@ export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/homebrew/bin:/home/linux
 # plugin), so herdr removes them itself while its binary is still on disk, and
 # then mise drops the binary. A running Herdr server is left alone; it exits
 # with its session. On a host that never had Herdr this does nothing.
-herdr_bin="$(command -v herdr 2>/dev/null || true)"
-if [ -z "$herdr_bin" ]; then
-  for candidate in "$MISE_DATA_DIR"/installs/herdr/*/herdr; do
-    [ -x "$candidate" ] && herdr_bin="$candidate" && break
-  done
-fi
+# The installed binary, not the shim: once the pin is gone from config.toml,
+# mise's shim refuses to run herdr and the integrations would stay behind.
+herdr_bin=""
+for candidate in "$MISE_DATA_DIR"/installs/herdr/*/herdr; do
+  [ -x "$candidate" ] && herdr_bin="$candidate" && break
+done
 
 if [ -n "$herdr_bin" ]; then
   status="$("$herdr_bin" integration status 2>/dev/null || true)"

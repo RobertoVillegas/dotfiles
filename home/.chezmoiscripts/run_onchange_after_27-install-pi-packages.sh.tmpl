@@ -25,15 +25,11 @@ fi
 # unmanaged: they are machine data, not configuration.
 packages=(
   npm:pi-web-access@0.49.0
-  npm:@narumitw/pi-goal@0.58.4
   npm:pi-memory@0.4.2
   npm:@trevonistrevon/pi-loop@0.8.8
   npm:@vanillagreen/pi-claude-bridge@5.5.0
   # Several Claude subscriptions go through pi-claude-bridge and the
   # claude-accounts extension in ~/.pi/agent/extensions; see docs/pi-accounts.md.
-  npm:@heyhuynhgiabuu/pi-oauth-mistral@1.1.1
-  # Mistral subscription sign-in for Pi's built-in mistral provider, and the
-  # 32k output cap on mistral-large-4; see docs/pi-models.md.
 )
 
 # Known predecessors are removed deliberately. Pi credentials, sessions and
@@ -71,6 +67,13 @@ obsolete_packages=(
   # threads on any provider; pstack maps its Task tool onto it (HARNESSES.md).
   # Outside T3 the user works in Claude Code, which has its own subagents.
   npm:pi-subagents
+  # /goal went unused: no /goal command in the 30 days to 2026-12-21 on either
+  # host, while its three goal_* tools sat in every session's context.
+  npm:@narumitw/pi-goal
+  # Mistral goes through the CPA (mistral-cpa in models.json, docs/mistral-cpa.md),
+  # which bills the Vibe allowance. The sign-in only served the built-in
+  # mistral provider, and its 32k cap on mistral-large-4 does not apply there.
+  npm:@heyhuynhgiabuu/pi-oauth-mistral
 )
 
 settings="$HOME/.pi/agent/settings.json"

@@ -160,6 +160,7 @@ El perfil devbox prepara una máquina macOS o Linux para trabajar remotamente:
 - terminal-code (`tode`) para ejecutar una experiencia compatible con VS Code
   dentro de la terminal.
 - Mole (`mo`) para mantenimiento y análisis interactivo de macOS.
+- TailRemote en macOS para ver el escritorio desde el navegador por Tailscale.
 - Portless para servicios HTTP con exposición privada por Tailscale y teardown
   ligado al proceso; Tailscale Serve directo queda para TCP y fallbacks.
 - OrbStack en macOS o clientes de Docker en Linux.
@@ -380,7 +381,7 @@ Las versiones viven junto a cada instalador:
 | Paquetes de Pi | `run_onchange_after_27-install-pi-packages.sh.tmpl` |
 | Skills de terceros (siguen upstream) | `dot_agents/agents.toml.tmpl` |
 | T3 Code (nightly) | `npm:t3` en mise + cask `t3-code@nightly` |
-| Ax y terminal-code | su propio `run_onchange_after_*` |
+| Ax, terminal-code y TailRemote (piso, se autoactualiza) | su propio `run_onchange_after_*` |
 
 Antigravity es la excepción: su instalador sólo acepta `--dir` y siempre baja la
 release actual, así que queda en la versión del día en que se instaló la máquina.

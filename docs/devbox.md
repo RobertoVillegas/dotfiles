@@ -87,6 +87,29 @@ ssh USER@devbox
 tailscale status
 ```
 
+## Remote desktop
+
+The macOS devbox gets [TailRemote](https://tailremote.com), a browser remote
+desktop served over Tailscale at `https://<devbox>.<tailnet>.ts.net:7443`. Use
+it for the few things that need the screen, such as macOS permission prompts,
+which cannot be answered over SSH.
+
+`run_onchange_after_29-install-tailremote.sh.tmpl` installs the notarized
+release into `/Applications` after checking its SHA-256, signature, and team ID,
+and links `tailremote` into `~/.local/bin`. The pin is a floor: the app updates
+itself with `tailremote update`, and the script never downgrades it.
+
+The first run needs a person at the Mac once:
+
+1. Run `tailremote start`, then `open -a TailRemote`.
+2. Grant Screen Recording and Accessibility with the window's Grant buttons.
+3. Confirm `tailremote status` reports `Status: Ready`.
+
+If nobody can reach the Mac, enable built-in Screen Sharing over SSH
+(`sudo launchctl enable system/com.apple.screensharing` and
+`sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist`),
+connect to `vnc://<devbox>` to grant the permissions, then turn it back off.
+
 ## Incoming SSH access
 
 Create a distinct Ed25519 key for each client device and append only its public

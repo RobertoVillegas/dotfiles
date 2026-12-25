@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") (eq .profile "dev") (eq .role "devbox") -}}
+# TailRemote: browser remote desktop over Tailscale (docs/devbox.md).
+# No Homebrew cask exists, so install the notarized release by hand. The app
+# updates itself (`tailremote update`), so this is a floor: it installs when the
+# app is missing or older than the pin and never downgrades.
+version="2.5.0"
+sha256="2ebfab999cc707e93c93028af35d762daa48fc40140bb240e721dc362a89e191"
+team_id="SM85ZMALZ9" # Red Dawn Digital LLC, upstream's Developer ID
+
+app="/Applications/TailRemote.app"
+bin_home="${XDG_BIN_HOME:-$HOME/.local/bin}"
+
+installed=""
+if [[ -f "$app/Contents/Info.plist" ]]; then
+  installed="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || true)"
+fi
+
+if [[ -z "$installed" || "$(printf '%s\n%s\n' "$installed" "$version" | sort -V | head -n 1)" != "$version" ]]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+  archive="$tmp/TailRemote.zip"
+  url="https://github.com/LewisOrton/tailremote/releases/download/v${version}/TailRemote-${version}-arm64.zip"
+
+  curl -fL --retry 3 --retry-delay 2 "$url" -o "$archive"
+  echo "$sha256  $archive" | shasum -a 256 -c -
+  ditto -x -k "$archive" "$tmp/out"
+
+  new="$tmp/out/TailRemote.app"
+  codesign --verify --deep --strict "$new"
+  # Capture first: grep -q closing the pipe early would SIGPIPE codesign under
+  # pipefail.
+  signature="$(codesign -dv "$new" 2>&1)"
+  grep -qx "TeamIdentifier=$team_id" <<<"$signature"
+  spctl --assess --type execute "$new"
+
+  # Stop a running host so the bundle is not replaced underneath it, and
+  # bring it back afterwards.
+  was_running=false
+  if pgrep -qf "$app/Contents/MacOS/TailRemote"; then
+    was_running=true
+    "$app/Contents/MacOS/TailRemote" stop >/dev/null 2>&1 || true
+  fi
+  rm -rf "$app.old"
+  [[ -d "$app" ]] && mv "$app" "$app.old"
+  ditto "$new" "$app"
+  rm -rf "$app.old"
+
+  if [[ "$was_running" == true ]]; then
+    "$app/Contents/MacOS/TailRemote" start >/dev/null 2>&1 || true
+  fi
+
+  if [[ -z "$installed" ]]; then
+    echo "TailRemote ${version} installed. First run needs Screen Recording and Accessibility granted at the Mac; see docs/devbox.md." >&2
+  fi
+fi
+
+mkdir -p "$bin_home"
+ln -sf "$app/Contents/MacOS/TailRemote" "$bin_home/tailremote"
+{{ else -}}
+:
+{{ end -}}

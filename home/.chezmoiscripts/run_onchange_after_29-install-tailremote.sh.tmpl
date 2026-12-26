@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") (eq .profile "dev") (eq .role "devbox") -}}
-# TailRemote: browser remote desktop over Tailscale (docs/devbox.md).
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") (eq .profile "dev") (or (eq .role "devbox") (eq .role "workstation")) -}}
+# TailRemote: browser remote desktop over Tailscale (docs/devbox.md), on the
+# macOS devbox and the workstation.
 # No Homebrew cask exists, so install the notarized release by hand. The app
 # updates itself (`tailremote update`), so this is a floor: it installs when the
 # app is missing or older than the pin and never downgrades.

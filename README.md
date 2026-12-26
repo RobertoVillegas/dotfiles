@@ -70,7 +70,7 @@ ejemplo, `dot_zshrc.tmpl` produce `~/.zshrc`, mientras que `executable_` y
 
 La workstation incluye Zsh, Oh My Zsh, Pure, Ghostty, Git, mise, herramientas
 de desarrollo, agentes de código y aplicaciones como Tinycast, 1Password,
-Tailscale y Zen. Durante el setup se puede elegir Zed, VS Code, ambos o ninguno.
+Tailscale, TailRemote y Zen. Durante el setup se puede elegir Zed, VS Code, ambos o ninguno.
 Las skills portables de descubrimiento y documentación actual se comparten con
 el perfil devbox.
 

@@ -92,7 +92,8 @@ tailscale status
 The macOS devbox gets [TailRemote](https://tailremote.com), a browser remote
 desktop served over Tailscale at `https://<devbox>.<tailnet>.ts.net:7443`. Use
 it for the few things that need the screen, such as macOS permission prompts,
-which cannot be answered over SSH.
+which cannot be answered over SSH. The macOS workstation gets it too, so its
+desktop is reachable from another device on the tailnet in the same way.
 
 `run_onchange_after_29-install-tailremote.sh.tmpl` installs the notarized
 release into `/Applications` after checking its SHA-256, signature, and team ID,
